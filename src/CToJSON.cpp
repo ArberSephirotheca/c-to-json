@@ -1,5 +1,10 @@
 #include <memory>
 #include <sstream>
+#include <iostream>
+
+#include "llvm/Support/raw_os_ostream.h"
+#include "llvm/Support/ToolOutputFile.h"
+#include "llvm/Support/WithColor.h"
 
 // Declares clang::SyntaxOnlyAction.
 #include "clang/Frontend/FrontendActions.h"
@@ -31,14 +36,20 @@ static cl::extrahelp CommonHelp(CommonOptionsParser::HelpMessage);
 // A help message for this specific tool can be added afterwards.
 static cl::extrahelp MoreHelp("\nGenerates a JSON representation of the C source file.\n");
 
+// Output filename option
+static cl::opt<std::string> OutputFileName(
+    "o", cl::init("-"),
+    cl::desc("Output AST in a JSON format to the given file name or '-' for stdout."),
+    cl::value_desc("filename"),
+    cl::cat(AppCategory));
+
 class JSONPrinter : public ASTConsumer,
                 public RecursiveASTVisitor<JSONPrinter> {
   typedef RecursiveASTVisitor<JSONPrinter> base;
 
 public:
-  JSONPrinter(std::unique_ptr<raw_ostream> Out)
-      : Out(Out ? *Out : llvm::outs()),
-       OwnedOut(std::move(Out))
+  JSONPrinter(raw_ostream &Out)
+      : Out(Out)
       {}
 
   void HandleTranslationUnit(ASTContext &Context) override {
@@ -53,33 +64,38 @@ public:
   }
 
 private:
-
   raw_ostream &Out;
-  std::unique_ptr<raw_ostream> OwnedOut;
 };
 
 struct PrinterFactory {
 
-  PrinterFactory(std::unique_ptr<raw_ostream> Out) : Out(std::move(Out))
+  PrinterFactory(raw_ostream &Out) : Out(Out)
     {}
 
-  PrinterFactory() : Out(nullptr) {}
-
   std::unique_ptr<clang::ASTConsumer> newASTConsumer() {
-    return llvm::make_unique<JSONPrinter>(std::move(Out));
+    return llvm::make_unique<JSONPrinter>(Out);
   }
 
   private:
 
-  std::unique_ptr<raw_ostream> Out;
+  raw_ostream &Out;
 };
 
+LLVM_ATTRIBUTE_NORETURN static void error(Twine Message) {
+  WithColor::error() << Message << '\n';
+  exit(1);
+}
 
 int main(int argc, const char **argv) {
   CommonOptionsParser OptionsParser(argc, argv, AppCategory);
   ClangTool Tool(OptionsParser.getCompilations(),
                  OptionsParser.getSourcePathList());
+
   std::error_code EC;
-  PrinterFactory ac(llvm::make_unique<llvm::raw_fd_ostream>("out.json", EC));
+  llvm::ToolOutputFile Out(OutputFileName, EC, llvm::sys::fs::F_Text);
+  if (EC)
+    error(EC.message());
+
+  PrinterFactory ac(Out.os());
   return Tool.run(newFrontendActionFactory(&ac).get());
 }

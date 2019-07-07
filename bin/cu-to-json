@@ -1,3 +1,3 @@
 #!/bin/bash
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && cd .. && pwd )"
-"$DIR"/build/bin/c-to-json "$@" -- -x c++ -include "$DIR/dist-include/cuda.h"
+"$DIR"/c-to-json "$@" -- -x c++ -include "$DIR/dist-include/cuda.h"

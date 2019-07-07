@@ -1,20 +1,18 @@
 # C-AST serialization to JSON
 
-With this tool we can serialize a C-file AST as a JSON document.
+This tool serializes the AST of a C file as a JSON object.
 
 # Usage
 
-Install clang-9.0 in the system so that `clang-config` is visible in the `PATH`.
+**Install clang-9.0 in the system so that `clang-config` is visible in the `PATH`.**
 
-Then, do the usual `cmake` magic:
+Follow [step 0 of this tutorial](https://clang.llvm.org/docs/LibASTMatchersTutorial.html)
+if you need help installing Clang system-wide.
 
 ```shell
-$ mkdir build
-$ cd build
-$ cmake ..
 $ make
 ```
 
-This creates a file `c-to-json` binary in `build/bin`.
+This creates a file `c-to-json` binary in the base directory.
 
 

@@ -97,5 +97,8 @@ int main(int argc, const char **argv) {
     error(EC.message());
 
   PrinterFactory ac(Out.os());
-  return Tool.run(newFrontendActionFactory(&ac).get());
+  auto result = Tool.run(newFrontendActionFactory(&ac).get());
+
+  Out.keep();
+  return result;
 }

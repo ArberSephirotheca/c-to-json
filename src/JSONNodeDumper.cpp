@@ -33,6 +33,12 @@ void JSONNodeDumper::Visit(const Attr *A) {
   attributeOnlyIfTrue("inherited", A->isInherited());
   attributeOnlyIfTrue("implicit", A->isImplicit());
 
+  std::string buffer;
+  llvm::raw_string_ostream tmp(buffer);
+  A->printPretty(tmp, PrintPolicy);
+  tmp.flush(); // Ensure buffer gets the contents of the stream
+  JOS.attribute("value", buffer);
+
   // FIXME: it would be useful for us to output the spelling kind as well as
   // the actual spelling. This would allow us to distinguish between the
   // various attribute syntaxes, but we don't currently track that information

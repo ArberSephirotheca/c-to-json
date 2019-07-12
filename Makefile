@@ -7,7 +7,7 @@ SRC = CMakeLists.txt src/CMakeLists.txt src/CToJSON.cpp src/JSONNodeDumper.cpp s
 
 CMAKE = cmake
 
-EXE = c-to-json
+EXE = $(BUILD_DIR)/bin/c-to-json
 
 DESTDIR = /usr/local
 BINDIR = $(DESTDIR)/bin
@@ -24,7 +24,6 @@ $(BUILD_SRC): init
 
 $(EXE): $(SRC) $(BUILD_SRC)
 	(cd $(BUILD_DIR) && $(MAKE))
-	cp $(BUILD_DIR)/bin/c-to-json $(EXE)
 
 install: $(EXE)
 	mkdir -p $(BINDIR)

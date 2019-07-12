@@ -13,7 +13,6 @@ DESTDIR = /usr/local
 BINDIR = $(DESTDIR)/bin
 SHAREDIR = $(DESTDIR)/share
 
-
 all: $(EXE)
 
 init:
@@ -38,8 +37,14 @@ uninstall:
 	rm -f $(BINDIR)/cu-to-json
 	rm -rf $(SHAREDIR)/c-to-json
 
+bindist:
+	$(eval TMP := $(shell mktemp -d))
+	$(MAKE) install DESTDIR=$(TMP)
+	tar jcvf $(BUILD_DIR)/c-to-json-bin.tar.bz2 -C $(TMP) .
+	rm -rf $(TMP)
+
 clean:
 	rm -f c-to-json
 	rm -rf build
 
-.PHONY: init all
+.PHONY: init all bindist install uninstall clean

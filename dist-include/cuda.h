@@ -1,3 +1,5 @@
+extern void __requires(bool);
+
 #define __device__ __attribute__((annotate("device")))
 #define __global__ __attribute__((annotate("global")))
 #define __shared__ __attribute__((annotate("shared")))

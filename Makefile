@@ -9,6 +9,11 @@ CMAKE = cmake
 
 EXE = c-to-json
 
+DESTDIR = /usr/local
+BINDIR = $(DESTDIR)/bin
+SHAREDIR = $(DESTDIR)/share
+
+
 all: $(EXE)
 
 init:
@@ -20,7 +25,19 @@ $(BUILD_SRC): init
 $(EXE): $(SRC) $(BUILD_SRC)
 	(cd $(BUILD_DIR) && $(MAKE))
 	cp $(BUILD_DIR)/bin/c-to-json $(EXE)
-	strip $(EXE)
+
+install: $(EXE)
+	mkdir -p $(BINDIR)
+	cp -a $(BUILD_DIR)/bin/c-to-json $(BINDIR)/
+	strip $(BINDIR)/c-to-json
+	cp -a bin/cu-to-json $(BINDIR)/
+	mkdir -p $(SHAREDIR)/c-to-json
+	cp -a dist-include/ $(SHAREDIR)/c-to-json/include
+
+uninstall:
+	rm -f $(BINDIR)/c-to-json
+	rm -f $(BINDIR)/cu-to-json
+	rm -rf $(SHAREDIR)/c-to-json
 
 clean:
 	rm -f c-to-json

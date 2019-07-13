@@ -28,7 +28,7 @@ install: $(EXE)
 	mkdir -p $(BINDIR)
 	cp -a $(BUILD_DIR)/bin/c-to-json $(BINDIR)/
 	strip $(BINDIR)/c-to-json
-	cp -a bin/cu-to-json $(BINDIR)/
+	cp -a src/cu-to-json $(BINDIR)/
 	mkdir -p $(SHAREDIR)/c-to-json
 	cp -a dist-include/ $(SHAREDIR)/c-to-json/include
 
@@ -37,7 +37,7 @@ uninstall:
 	rm -f $(BINDIR)/cu-to-json
 	rm -rf $(SHAREDIR)/c-to-json
 
-bindist:
+bdist:
 	$(eval TMP := $(shell mktemp -d))
 	$(MAKE) install DESTDIR=$(TMP)
 	tar jcvf $(BUILD_DIR)/c-to-json-bin.tar.bz2 -C $(TMP) .

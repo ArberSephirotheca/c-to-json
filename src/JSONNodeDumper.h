@@ -26,6 +26,21 @@
 
 namespace clang {
 
+struct SerializationOptions {
+  SerializationOptions () : PrintId(false) {}
+
+  SerializationOptions(const SerializationOptions &other):
+      PrintId(other.PrintId) {}
+  SerializationOptions& operator=(const SerializationOptions &other) {
+    if (this != &other) {
+      PrintId = other.PrintId;
+    }
+    return *this;
+  }
+
+  bool PrintId;
+};
+
 class NodeStreamer {
   bool FirstChild = true;
   bool TopLevel = true;
@@ -126,6 +141,7 @@ class JSONNodeDumper
   const comments::CommandTraits *Traits;
   StringRef LastLocFilename;
   unsigned LastLocLine;
+  const SerializationOptions Opts;
 
   using InnerAttrVisitor = ConstAttrVisitor<JSONNodeDumper>;
   using InnerCommentVisitor =
@@ -180,9 +196,14 @@ public:
   JSONNodeDumper(raw_ostream &OS,
                                const SourceManager *SM,
                                const PrintingPolicy &PrintPolicy,
-                               const comments::CommandTraits *Traits)
+                               const comments::CommandTraits *Traits,
+                               const SerializationOptions &Opts)
       : NodeStreamer(OS), SM(SM), PrintPolicy(PrintPolicy),
-        Traits(Traits), LastLocLine(0) {}
+        Traits(Traits), LastLocLine(0), Opts(Opts) {}
+
+
+  // Write a JSON attribute called id
+  void dumpId(const void *Ptr);
 
   void Visit(const Attr *A);
   void Visit(const Stmt *Node);
@@ -403,18 +424,21 @@ class JSONDumper : public ASTNodeTraverser<JSONDumper, JSONNodeDumper> {
   }
 
 public:
-  JSONDumper(raw_ostream &OS, ASTContext &Ctx)
+  JSONDumper(raw_ostream &OS, ASTContext &Ctx, const SerializationOptions &Opts)
       : JSONDumper(OS, &Ctx.getCommentCommandTraits(),
-                   &Ctx.getSourceManager(), Ctx.getPrintingPolicy()) {}
+                   &Ctx.getSourceManager(), Ctx.getPrintingPolicy(), Opts) {}
+/*
   JSONDumper(raw_ostream &OS)
       : JSONDumper(OS, nullptr, nullptr) {}
   JSONDumper(raw_ostream &OS, const comments::CommandTraits *Traits,
             const SourceManager *SM)
       : JSONDumper(OS, Traits, SM, LangOptions()) {}
+ */
   JSONDumper(raw_ostream &OS, const comments::CommandTraits *Traits,
             const SourceManager *SM,
-            const PrintingPolicy &PrintPolicy)
-      : NodeDumper(OS, SM, PrintPolicy, Traits) {}
+            const PrintingPolicy &PrintPolicy,
+            const SerializationOptions &Opts)
+      : NodeDumper(OS, SM, PrintPolicy, Traits, Opts) {}
 
   JSONNodeDumper &doGetNodeDelegate() { return NodeDumper; }
 

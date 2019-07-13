@@ -36,6 +36,10 @@ static cl::extrahelp CommonHelp(CommonOptionsParser::HelpMessage);
 // A help message for this specific tool can be added afterwards.
 static cl::extrahelp MoreHelp("\nGenerates a JSON representation of the C source file.\n");
 
+static cl::opt<bool> PrintId("print-id", cl::desc("Print object runtime identifiers."),
+                             cl::init(false),
+                             cl::cat(AppCategory));
+
 // Output filename option
 static cl::opt<std::string> OutputFileName(
     "o", cl::init("-"),
@@ -56,7 +60,9 @@ public:
     TranslationUnitDecl *D = Context.getTranslationUnitDecl();
     if (D) {
       auto &Context = D->getASTContext();
-      JSONDumper P(Out, Context);
+      SerializationOptions Opts;
+      Opts.PrintId = PrintId.getValue();
+      JSONDumper P(Out, Context, Opts);
       P.Visit(D);
     } else {
       base::TraverseDecl(D);

@@ -1,3 +1,17 @@
+//===--- JSONNodeDumper.h - Printing of AST nodes to JSON -----------------===//
+//
+//                     The LLVM Compiler Infrastructure
+//
+// This file is distributed under the University of Illinois Open Source
+// License. See LICENSE.TXT for details.
+//
+//===----------------------------------------------------------------------===//
+//
+// This file implements AST dumping of components of individual AST nodes to
+// a JSON.
+//
+//===----------------------------------------------------------------------===//
+
 #include "JSONNodeDumper.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/StringSwitch.h"
@@ -27,7 +41,7 @@ void JSONNodeDumper::Visit(const Attr *A) {
 #include "clang/Basic/AttrList.inc"
 #undef ATTR
   }
-  JOS.attribute("id", createPointerRepresentation(A));
+  dumpId(A);
   JOS.attribute("kind", AttrName);
   JOS.attributeObject("range", [A, this] { writeSourceRange(A->getRange()); });
   attributeOnlyIfTrue("inherited", A->isInherited());
@@ -52,7 +66,7 @@ void JSONNodeDumper::Visit(const Stmt *S) {
   if (!S)
     return;
 
-  JOS.attribute("id", createPointerRepresentation(S));
+  dumpId(S);
   JOS.attribute("kind", S->getStmtClassName());
   JOS.attributeObject("range",
                       [S, this] { writeSourceRange(S->getSourceRange()); });
@@ -71,7 +85,7 @@ void JSONNodeDumper::Visit(const Stmt *S) {
 }
 
 void JSONNodeDumper::Visit(const Type *T) {
-  JOS.attribute("id", createPointerRepresentation(T));
+  dumpId(T);
   JOS.attribute("kind", (llvm::Twine(T->getTypeClassName()) + "Type").str());
   JOS.attribute("type", createQualType(QualType(T, 0), /*Desugar*/ false));
   attributeOnlyIfTrue("isDependent", T->isDependentType());
@@ -85,14 +99,14 @@ void JSONNodeDumper::Visit(const Type *T) {
 }
 
 void JSONNodeDumper::Visit(QualType T) {
-  JOS.attribute("id", createPointerRepresentation(T.getAsOpaquePtr()));
+  dumpId(T.getAsOpaquePtr());
   JOS.attribute("kind", "QualType");
   JOS.attribute("type", createQualType(T));
   JOS.attribute("qualifiers", T.split().Quals.getAsString());
 }
 
 void JSONNodeDumper::Visit(const Decl *D) {
-  JOS.attribute("id", createPointerRepresentation(D));
+  dumpId(D);
 
   if (!D)
     return;
@@ -127,7 +141,7 @@ void JSONNodeDumper::Visit(const comments::Comment *C,
   if (!C)
     return;
 
-  JOS.attribute("id", createPointerRepresentation(C));
+  dumpId(C);
   JOS.attribute("kind", C->getCommentKindName());
   JOS.attributeObject("loc",
                       [C, this] { writeSourceLocation(C->getLocation()); });
@@ -226,6 +240,12 @@ void JSONNodeDumper::writeSourceRange(SourceRange R) {
   JOS.attributeObject("end", [R, this] { writeSourceLocation(R.getEnd()); });
 }
 
+void JSONNodeDumper::dumpId(const void *Ptr) {
+  if (Opts.PrintId) {
+    JOS.attribute("id", createPointerRepresentation(Ptr));
+  }
+}
+
 std::string JSONNodeDumper::createPointerRepresentation(const void *Ptr) {
   // Because JSON stores integer values as signed 64-bit integers, trying to
   // represent them as such makes for very ugly pointer values in the resulting
@@ -246,7 +266,7 @@ llvm::json::Object JSONNodeDumper::createQualType(QualType QT, bool Desugar) {
 }
 
 void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
-  JOS.attribute("id", createPointerRepresentation(D));
+  dumpId(D);
   if (!D)
     return;
 
@@ -258,7 +278,10 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
 }
 
 llvm::json::Object JSONNodeDumper::createBareDeclRef(const Decl *D) {
-  llvm::json::Object Ret{{"id", createPointerRepresentation(D)}};
+  llvm::json::Object Ret{};
+  if (Opts.PrintId) {
+    Ret["id"] = createPointerRepresentation(D);
+  }
   if (!D)
     return Ret;
 

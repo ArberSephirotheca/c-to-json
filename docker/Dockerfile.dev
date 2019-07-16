@@ -1,0 +1,7 @@
+ARG VERSION=4066978
+FROM registry.gitlab.com/cogumbreiro/c-to-json/clang9:${VERSION}
+
+RUN mkdir -p /build
+ADD . /build
+RUN cd /build && \
+  make && make install

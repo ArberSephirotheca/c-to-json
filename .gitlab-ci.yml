@@ -7,4 +7,4 @@ build-dist:
     - make
     - make bdist
   artifacts:
-    paths: build/c-to-json-bin.tar.bz2
+    paths: [build/c-to-json-bin.tar.bz2]

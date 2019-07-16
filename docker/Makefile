@@ -1,0 +1,17 @@
+DOCKER = docker
+IMAGE = registry.gitlab.com/cogumbreiro/c-to-json/clang9
+VERSION = 4066978
+
+all: build
+
+build:
+	$(DOCKER) build --build-arg VERSION=$(VERSION) -f docker/Dockerfile -t $(IMAGE):$(VERSION) .
+
+run:
+	$(DOCKER) run -it --rm $(IMAGE)
+
+push:
+	$(DOCKER) push $(IMAGE):$(VERSION)
+
+.PHONY: build run test all
+

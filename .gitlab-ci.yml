@@ -1,0 +1,8 @@
+---
+image: registry.gitlab.com/cogumbreiro/c-to-json/clang9:4066978
+
+test:
+  script:
+    - cd "$CI_PROJECT_DIR"
+    - make
+    - make DESTDIR=dist install

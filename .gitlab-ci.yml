@@ -1,8 +1,10 @@
 ---
-image: registry.gitlab.com/cogumbreiro/c-to-json/clang9:4066978
+image: cogumbreiro/c-to-json/clang9:4066978
 
-test:
+build-dist:
   script:
     - cd "$CI_PROJECT_DIR"
     - make
-    - make DESTDIR=dist install
+    - make bdist
+  artifacts:
+    paths: build/c-to-json-bin.tar.bz2

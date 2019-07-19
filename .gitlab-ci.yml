@@ -1,5 +1,5 @@
 ---
-image: cogumbreiro/c-to-json/clang9:4066978
+image: registry.gitlab.com/cogumbreiro/c-to-json/clang9:4066978
 
 build-dist:
   script:

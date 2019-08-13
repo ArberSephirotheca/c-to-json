@@ -1,3 +1,6 @@
+#ifndef CUDA_H
+
+#define CUDA_H
 extern void __requires(bool);
 
 #define __device__ __attribute__((annotate("device")))
@@ -122,3 +125,4 @@ extern __attribute__((annotate("device"))) __attribute__((device_builtin)) void 
 extern __device__ long long atomicAdd(long long* address, int val);
 extern __device__ unsigned long long atomicAdd(unsigned long long* address, int val);
 
+#endif /* CUDA_H */

@@ -1,7 +1,40 @@
 #ifndef CUDA_H
 
 #define CUDA_H
+typedef unsigned long size_t;
+
 extern void __requires(bool);
+
+#define _DEVICE_QUALIFIER extern
+	
+#define __mul24(x,y) ((x)*(y))
+#define __umul24(x,y) ((x)*(y))
+#define __read(p) true
+#define __write(p) true
+#define __other_int(p) p
+#define __no_read(p) !__read(p)
+#define __no_write(p) !__write(p)
+#define __implies(e1, e2) (!(e1)||(e2))
+#define __read_implies(p, e) __implies(__read(p), e)
+#define __write_implies(p, e) __implies(__write(p), e)
+#define __write_offset(p) p
+#define __read_offset(p) p
+#define __same_group true
+
+
+/* Loop invariant */
+#define __NOP ((void) 1)
+#define  __non_temporal_loads_begin()     __NOP
+#define  __non_temporal_loads_end()       __NOP
+#define  __invariant(X)                   __NOP
+#define  __global_invariant(X)            __NOP
+#define  __function_wide_invariant(X)     __NOP
+#define  __function_wide_candidate_invariant(X)     __NOP
+#define  __candidate_invariant(X)         __NOP
+#define  __candidate_global_invariant(X)  __NOP
+#define  __ensures(X)                     __NOP
+#define  __global_ensures(X)              __NOP
+/* ------- */
 
 #define __device__ __attribute__((annotate("device")))
 #define __global__ __attribute__((annotate("global")))

@@ -1,17 +1,23 @@
 #ifndef CUDA_H
 
 #define CUDA_H
-typedef unsigned long size_t;
+
+#ifndef size_t
+typedef unsigned int size_t;
+#endif
 
 extern void __requires(bool);
 
+/* ------- */
+
 #define _DEVICE_QUALIFIER extern
-	
+#define __is_pow2(x) ((((x) & (x - 1)) == 0))
 #define __mul24(x,y) ((x)*(y))
 #define __umul24(x,y) ((x)*(y))
 #define __read(p) true
 #define __write(p) true
 #define __other_int(p) p
+#define __uniform_int(X) ((X) == __other_int(X))
 #define __no_read(p) !__read(p)
 #define __no_write(p) !__write(p)
 #define __implies(e1, e2) (!(e1)||(e2))
@@ -20,9 +26,8 @@ extern void __requires(bool);
 #define __write_offset(p) p
 #define __read_offset(p) p
 #define __same_group true
+#define NULL 0
 
-
-/* Loop invariant */
 #define __NOP ((void) 1)
 #define  __non_temporal_loads_begin()     __NOP
 #define  __non_temporal_loads_end()       __NOP
@@ -34,8 +39,31 @@ extern void __requires(bool);
 #define  __candidate_global_invariant(X)  __NOP
 #define  __ensures(X)                     __NOP
 #define  __global_ensures(X)              __NOP
-/* ------- */
 
+/* TABLE C-1 */
+extern float rsqrtf(float x);
+extern float sqrtf(float x);
+extern float exp(float x);
+extern float expf(float x);
+extern float __expf(float x);
+extern float exp2f(float x);
+extern float logf(float x);
+extern float __logf(float x);
+extern float log2f(float x);
+extern float log10f(float x);
+extern float log1pf(float x);
+extern float fabsf(float x);
+extern int __ffs(int x);
+extern float abs(float x);
+extern float sinf(float x);
+extern float cosf(float x);
+extern float tanf(float x);
+extern double sin(double x);
+extern double cos(double x);
+extern double tan(double x);
+
+/* ------- */
+#define __constant__ __attribute__((annotate("constant")))
 #define __device__ __attribute__((annotate("device")))
 #define __global__ __attribute__((annotate("global")))
 #define __shared__ __attribute__((annotate("shared")))

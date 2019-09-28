@@ -7,11 +7,12 @@ typedef unsigned int size_t;
 #endif
 
 extern void __requires(bool);
-
+extern bool __is_pow2(int);
 /* ------- */
+// is
+
 
 #define _DEVICE_QUALIFIER extern
-#define __is_pow2(x) ((((x) & (x - 1)) == 0))
 #define __mul24(x,y) ((x)*(y))
 #define __umul24(x,y) ((x)*(y))
 #define __read(p) true

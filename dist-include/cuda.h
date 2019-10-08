@@ -7,11 +7,12 @@ typedef unsigned int size_t;
 #endif
 
 extern void __requires(bool);
-
+extern bool __is_pow2(int);
 /* ------- */
+// is
+
 
 #define _DEVICE_QUALIFIER extern
-#define __is_pow2(x) ((((x) & (x - 1)) == 0))
 #define __mul24(x,y) ((x)*(y))
 #define __umul24(x,y) ((x)*(y))
 #define __read(p) true
@@ -162,7 +163,18 @@ __MAKE_VECTOR_FROM_SIMILAR(uint,0)
 
 #undef __MAKE_VECTOR_FROM_SIMILAR
 
-
+inline __device__ float4 operator*(float4 b, float a) {
+  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
+}
+inline __device__ float4 operator*(float a,float4 b) {
+  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
+}
+inline __device__ float4 operator-(float4 a,float4 b) {
+  return make_float4(a.x-b.x,a.y-b.y,a.z-b.z,a.w-b.w);
+}
+inline __device__ float4 operator+(float4 a,float4 b) {
+  return make_float4(a.x+b.x,a.y+b.y,a.z+b.z,a.w+b.w);
+}
 
 struct __attribute__((device_builtin)) dim3
 {

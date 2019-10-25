@@ -11,7 +11,7 @@ extern bool __is_pow2(int);
 /* ------- */
 // is
 
-
+#define CUDART_PI_F             3.141592654f
 #define _DEVICE_QUALIFIER extern
 #define __mul24(x,y) ((x)*(y))
 #define __umul24(x,y) ((x)*(y))
@@ -41,7 +41,15 @@ extern bool __is_pow2(int);
 #define  __ensures(X)                     __NOP
 #define  __global_ensures(X)              __NOP
 
-/* TABLE C-1 */
+#define __skip_start()	__NOP
+#define __skip_end()	__NOP
+
+/* C-1 */
+extern double log(double x);
+extern double sqrt(double x);
+extern double rsqrt(double x);
+extern float tanhf(float x);
+
 extern float rsqrtf(float x);
 extern float sqrtf(float x);
 extern float exp(float x);
@@ -62,6 +70,15 @@ extern float tanf(float x);
 extern double sin(double x);
 extern double cos(double x);
 extern double tan(double x);
+
+/* C-2 */
+extern float __fdividef(float x, float y);
+extern double round(double x);
+extern double floor(double x);
+
+/* INTEGER INTRINSICS */
+extern int __clz(int x);
+
 
 /* ------- */
 #define __constant__ __attribute__((annotate("constant")))

@@ -9,7 +9,22 @@ typedef unsigned int size_t;
 extern void __requires(bool);
 extern bool __is_pow2(int);
 /* ------- */
-// is
+
+// Textures from cuda_textures.h //
+#define cudaTextureType1D              0x01
+#define cudaTextureType2D              0x02
+
+enum cudaTextureReadMode
+{
+    cudaReadModeElementType     = 0,
+    cudaReadModeNormalizedFloat = 1
+};
+
+template<class T, int texType = cudaTextureType1D, enum cudaTextureReadMode mode = cudaReadModeElementType>
+struct texture { T a; int b; enum cudaTextureReadMode c; };
+
+
+//  //
 
 #define CUDART_PI_F             3.141592654f
 #define _DEVICE_QUALIFIER extern
@@ -41,8 +56,8 @@ extern bool __is_pow2(int);
 #define  __ensures(X)                     __NOP
 #define  __global_ensures(X)              __NOP
 
-#define __skip_start()	__NOP
-#define __skip_end()	__NOP
+extern void __skip_start();
+extern void __skip_end();
 
 /* C-1 */
 extern double log(double x);

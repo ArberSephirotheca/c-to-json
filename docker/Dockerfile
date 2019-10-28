@@ -2,6 +2,7 @@ FROM ubuntu:18.04
 
 ARG VERSION=4066978
 
+# https://llvm.org/docs/CMake.html
 # http://lists.llvm.org/pipermail/llvm-dev/2018-September/126279.html
 # https://stackoverflow.com/questions/25197570/
 ENV LLVM_PARALLEL_LINK_JOBS=1 \
@@ -17,16 +18,32 @@ RUN apt-get update && \
       lld \
       ninja-build \
       cmake \
+      upx-ucl \
       python && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
-    git clone https://github.com/llvm/llvm-project.git && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+ADD docker/run.sh /usr/bin/
+ADD docker/try-strip.sh /usr/bin
+RUN git clone https://github.com/llvm/llvm-project.git && \
     cd /llvm-project && \
     git checkout ${VERSION} -b dev && \
     mkdir build && \
     cd build && \
-    cmake -G Ninja ../llvm -DLLVM_ENABLE_PROJECTS="clang" -DLLVM_BUILD_TESTS=OFF -DLLVM_USE_LINKER=gold && \
+    cmake -G Ninja ../llvm \
+  -DCMAKE_C_FLAGS=-g0 \
+	-DLLVM_ENABLE_PROJECTS="clang" \
+	-DLLVM_USE_LINKER=gold \
+	-DLLVM_TARGETS_TO_BUILD="X86" \
+	-DLLVM_BUILD_EXAMPLES=OFF \
+  -DLLVM_INCLUDE_EXAMPLES=OFF \
+	-DLLVM_BUILD_TESTS=OFF \
+	-DLLVM_INCLUDE_TESTS=OFF \
+  -DLLVM_ENABLE_BINDINGS=OFF \
+  -DLLVM_ENABLE_UNWIND_TABLES=OFF \
+	-DLLVM_BUILD_BENCHMARKS=OFF && \
     ninja -j 1 -l 1 && \
     ninja install && \
-    rm -rf /llvm-project
+    rm -rf /llvm-project && \
+    run.sh && \
+    du -hs /usr/local
 

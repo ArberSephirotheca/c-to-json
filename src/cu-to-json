@@ -4,4 +4,4 @@ PREFIX="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && cd .. && pwd
   -I"$PREFIX/share/c-to-json/include" \
   -include "$PREFIX/share/c-to-json/include/cuda.h" \
   -include "$PREFIX/share/c-to-json/include/cuda_textures.h" \
-  #-include "$PREFIX/share/c-to-json/include/cuda_curand.h"
+  -include "$PREFIX/share/c-to-json/include/cuda_curand.h"

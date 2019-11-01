@@ -39,6 +39,8 @@ extern bool __is_pow2(int);
 #define  __candidate_global_invariant(X)  __NOP
 #define  __ensures(X)                     __NOP
 #define  __global_ensures(X)              __NOP
+#define  __assert                         __requires
+
 
 extern void __skip_start();
 extern void __skip_end();
@@ -70,6 +72,8 @@ extern float tanf(float x);
 extern double sin(double x);
 extern double cos(double x);
 extern double tan(double x);
+
+extern float atanf(float x);
 
 /* C-2 */
 extern float __fdividef(float x, float y);
@@ -212,6 +216,9 @@ inline __device__ float2 operator*(float a,float2 b) {
 }
 inline __device__ float2 operator+(float2 a,float2 b) {
   return make_float2(a.x+b.x,a.y+b.y);
+}
+inline __device__ float2 operator-(float2 a,float2 b) {
+  return make_float2(a.x-b.x,a.y-b.y);
 }
 
 struct __attribute__((device_builtin)) dim3

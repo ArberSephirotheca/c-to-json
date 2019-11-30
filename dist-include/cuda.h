@@ -9,9 +9,8 @@ typedef unsigned int size_t;
 extern void __requires(bool);
 extern bool __is_pow2(int);
 /* ------- */
-// is
 
-
+#define CUDART_PI_F             3.141592654f
 #define _DEVICE_QUALIFIER extern
 #define __mul24(x,y) ((x)*(y))
 #define __umul24(x,y) ((x)*(y))
@@ -40,8 +39,19 @@ extern bool __is_pow2(int);
 #define  __candidate_global_invariant(X)  __NOP
 #define  __ensures(X)                     __NOP
 #define  __global_ensures(X)              __NOP
+#define  __assert                         __requires
 
-/* TABLE C-1 */
+
+extern void __skip_start();
+extern void __skip_end();
+
+/* C-1 */
+extern double log(double x);
+extern double sqrt(double x);
+extern double rsqrt(double x);
+extern float tanhf(float x);
+
+extern double pow(double x, double y);
 extern float rsqrtf(float x);
 extern float sqrtf(float x);
 extern float exp(float x);
@@ -62,6 +72,23 @@ extern float tanf(float x);
 extern double sin(double x);
 extern double cos(double x);
 extern double tan(double x);
+
+extern float atanf(float x);
+
+/* C-2 */
+extern float __fdividef(float x, float y);
+extern double round(double x);
+extern double floor(double x);
+extern float ceilf(float x);
+extern float floorf(float x);
+extern float fminf(float x, float y);
+
+/* cuda_vectors.h */
+extern float clamp(float f, float a, float b);
+
+/* INTEGER INTRINSICS */
+extern int __clz(int x);
+
 
 /* ------- */
 #define __constant__ __attribute__((annotate("constant")))
@@ -174,6 +201,24 @@ inline __device__ float4 operator-(float4 a,float4 b) {
 }
 inline __device__ float4 operator+(float4 a,float4 b) {
   return make_float4(a.x+b.x,a.y+b.y,a.z+b.z,a.w+b.w);
+}
+inline __device__ float3 operator/(float3 a,float3 b) {
+  return make_float3(a.x/b.x,a.y/b.y,a.z/b.z);
+}
+inline __device__ float3 operator*(float3 a,float3 b) {
+  return make_float3(a.x*b.x,a.y*b.y,a.z*b.z);
+}
+inline __device__ float3 operator-(float3 a,float3 b) {
+  return make_float3(a.x-b.x,a.y-b.y,a.z-b.z);
+}
+inline __device__ float2 operator*(float a,float2 b) {
+  return make_float2(a*b.x,a*b.y);
+}
+inline __device__ float2 operator+(float2 a,float2 b) {
+  return make_float2(a.x+b.x,a.y+b.y);
+}
+inline __device__ float2 operator-(float2 a,float2 b) {
+  return make_float2(a.x-b.x,a.y-b.y);
 }
 
 struct __attribute__((device_builtin)) dim3

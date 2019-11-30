@@ -1,4 +1,5 @@
 CMakeCache.txt
 build
 dist
-docker
+#docker
+*.tar.gz

@@ -1,0 +1,18 @@
+DOCKER = time docker
+IMAGE = registry.gitlab.com/cogumbreiro/c-to-json/clang9
+VERSION = 4066978
+SUFFIX = .rh610
+TAG = $(VERSION)$(SUFFIX)
+
+all: build
+
+build:
+	$(DOCKER) build --build-arg VERSION=$(VERSION) -f docker/Dockerfile$(SUFFIX) -t $(IMAGE):$(TAG) .
+
+run:
+	$(DOCKER) run -v $(PWD):/out --env VERSION=$(VERSION) -it --rm $(IMAGE):$(TAG)
+
+push:
+	$(DOCKER) push $(IMAGE):$(TAG)
+
+.PHONY: build run test all

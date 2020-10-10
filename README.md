@@ -2,18 +2,28 @@
 
 This tool serializes the AST of a C file as a JSON object.
 
-### [Download `c-to-json-bin.tar.bz2` for Linux x86-64bits](https://gitlab.com/cogumbreiro/c-to-json/-/jobs/artifacts/master/raw/build/c-to-json-bin.tar.bz2?job=build-dist&inline=false)
+### [Download `c-to-json-bin.tar.bz2` for Linux x86-64bits](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/master/raw/build/c-to-json-bin.tar.bz2?job=build-rh610&inline=false)
 
 
-# Build
+# Build from source (Ubuntu 20.04)
 
-**Install clang-9.0 in the system so that `clang-config` is visible in the `PATH`.**
+**Requires LLVM 9.0 or higher**
 
-Follow [step 0 of this tutorial](https://clang.llvm.org/docs/LibASTMatchersTutorial.html)
-if you need help installing Clang system-wide.
-
-```shell
-$ make
+```bash
+$ apt-get install -y \
+      llvm-dev \
+      libclang-dev \
+      build-essential \
+      m4 \
+      git \
+      lld \
+      ninja-build \
+      cmake \
+      upx-ucl \
+      python
+$ make       # compiles c-to-json
+$ make bdist # generates the binary distribution
+$ ls build/c-to-json-bin.tar.bz2 # should generate a c-to-json.tar.bz2
 ```
 
 # Installation

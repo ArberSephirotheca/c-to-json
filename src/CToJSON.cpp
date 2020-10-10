@@ -79,7 +79,11 @@ struct PrinterFactory {
     {}
 
   std::unique_ptr<clang::ASTConsumer> newASTConsumer() {
+#if LLVM_VERSION_MAJOR <= 9
     return llvm::make_unique<JSONPrinter>(Out);
+#else
+    return std::make_unique<JSONPrinter>(Out);
+#endif
   }
 
   private:

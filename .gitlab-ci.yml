@@ -1,16 +1,16 @@
 ---
-image: registry.gitlab.com/cogumbreiro/c-to-json/clang9:4066978
+image: registry.gitlab.com/umb-svl/c-to-json/base-rh-6.10
 
-build-dist:
-  script:
-    - cd "$CI_PROJECT_DIR"
-    - make
-    - make bdist
-  artifacts:
-    paths: [build/c-to-json-bin.tar.bz2]
+# build-dist:
+#   script:
+#     - cd "$CI_PROJECT_DIR"
+#     - make
+#     - make bdist
+#   artifacts:
+#     paths: [build/c-to-json-bin.tar.bz2]
 
 build-rh610:
-  image: registry.gitlab.com/cogumbreiro/c-to-json/clang9:4066978.rh610
+  image: registry.gitlab.com/umb-svl/c-to-json/base-rh-6.10
   script:
     - cd "$CI_PROJECT_DIR"
     - bash -c "source scl_source enable devtoolset-8 && make && make bdist"

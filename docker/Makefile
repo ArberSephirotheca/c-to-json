@@ -1,26 +1,15 @@
-DOCKER = time docker
-IMAGE = registry.gitlab.com/cogumbreiro/c-to-json/clang9
-VERSION = 4066978
+
+DOCKER_COMPOSE = docker-compose
 
 all: build
 
 build:
-	$(DOCKER) build --build-arg VERSION=$(VERSION) -f docker/Dockerfile -t $(IMAGE):$(VERSION) .
-
-base-build:
-	$(DOCKER) build --build-arg VERSION=$(VERSION) -f docker/Dockerfile.base -t c-to-json-base .
-
-dev-build:
-	$(DOCKER) build --build-arg VERSION=$(VERSION) -f docker/Dockerfile.dev -t c-to-json .
-
-run:
-	$(DOCKER) run -v $(PWD):/out --env VERSION=$(VERSION) -it --rm $(IMAGE):$(VERSION)
-
-dev-run:
-	$(DOCKER) run -it --rm c-to-json
+	$(DOCKER_COMPOSE) up  --remove-orphans --no-start
 
 push:
-#	$(DOCKER) tag  $(IMAGE)
-	$(DOCKER) push $(IMAGE):$(VERSION)
+	$(DOCKER_COMPOSE) push base-rh-6.10
 
-.PHONY: build run test all
+run:
+	$(DOCKER_COMPOSE) run dev-rh-6.10
+
+.PHONY: build run push all

@@ -1,0 +1,25 @@
+version: "3.8"
+services:
+    base-ubuntu-20.04:
+        build:
+            dockerfile: docker/Dockerfile.ubuntu-20.04
+            context: ..
+        image: registry.gitlab.com/umb-svl/c-to-json/base-ubuntu-20.04
+
+    base-rh-6.10:
+        build:
+            dockerfile: docker/Dockerfile.rh-6.10
+            context: ..
+        image: registry.gitlab.com/umb-svl/c-to-json/base-rh-6.10
+
+    dev-ubuntu-20.04:
+        depends_on: [base-ubuntu-20.04]
+        build:
+            dockerfile: docker/Dockerfile.dev-ubuntu-20.04
+            context: ..
+
+    dev-rh-6.10:
+        depends_on: [base-rh-6.10]
+        build:
+            dockerfile: docker/Dockerfile.dev-rh-6.10
+            context: ..

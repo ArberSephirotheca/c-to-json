@@ -51,6 +51,10 @@ extern double sqrt(double x);
 extern double rsqrt(double x);
 extern float tanhf(float x);
 
+#define frexp(x, y) __NOP
+
+extern float length(float v);
+extern void __sincosf( float  x, float* sptr, float* cptr );
 extern double pow(double x, double y);
 extern float rsqrtf(float x);
 extern float sqrtf(float x);
@@ -175,6 +179,10 @@ __MAKE_VECTOR_OPERATIONS(double,double)
   { \
     return make_##TYPE##3(a.x, a.y, s); \
   } \
+  __host__ __device__ static __inline__ TYPE##3 make_##TYPE##3(TYPE##4 a) \
+  { \
+    return make_##TYPE##3(a.x, a.y, a.z); \
+  } \
   __host__ __device__ static __inline__ TYPE##4 make_##TYPE##4(TYPE##3 a) \
   { \
     return make_##TYPE##4(a.x, a.y, a.z, ZERO); \
@@ -190,35 +198,118 @@ __MAKE_VECTOR_FROM_SIMILAR(uint,0)
 
 #undef __MAKE_VECTOR_FROM_SIMILAR
 
-inline __device__ float4 operator*(float4 b, float a) {
-  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
+#define __MAKE_CONVERT(TYPE_TO,TYPE_FROM) \
+  __host__ __device__ static __inline__ TYPE_TO##2 make_##TYPE_TO##2(TYPE_FROM##2 a) \
+  { \
+    return make_##TYPE_TO##2(TYPE_TO(a.x), TYPE_TO(a.y)); \
+  } \
+  __host__ __device__ static __inline__ TYPE_TO##3 make_##TYPE_TO##3(TYPE_FROM##3 a) \
+  { \
+    return make_##TYPE_TO##3(TYPE_TO(a.x), TYPE_TO(a.y), TYPE_TO(a.z)); \
+  } \
+  __host__ __device__ static __inline__ TYPE_TO##4 make_##TYPE_TO##4(TYPE_FROM##4 a) \
+  { \
+    return make_##TYPE_TO##4(TYPE_TO(a.x), TYPE_TO(a.y), TYPE_TO(a.z), TYPE_TO(a.w)); \
+  }
+
+__MAKE_CONVERT(float,int)
+__MAKE_CONVERT(float,uint)
+__MAKE_CONVERT(int,uint)
+__MAKE_CONVERT(int,float)
+__MAKE_CONVERT(uint,int)
+
+#undef __MAKE_CONVERT
+
+inline __device__ float3 operator/(float3 b, float a) {
+  return make_float3(a/b.x,a/b.y,a/b.z);
 }
-inline __device__ float4 operator*(float a,float4 b) {
-  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
-}
-inline __device__ float4 operator-(float4 a,float4 b) {
-  return make_float4(a.x-b.x,a.y-b.y,a.z-b.z,a.w-b.w);
-}
-inline __device__ float4 operator+(float4 a,float4 b) {
-  return make_float4(a.x+b.x,a.y+b.y,a.z+b.z,a.w+b.w);
+inline __device__ float4 operator/(float4 b, float a) {
+  return make_float4(a/b.x,a/b.y,a/b.z,a/b.w);
 }
 inline __device__ float3 operator/(float3 a,float3 b) {
   return make_float3(a.x/b.x,a.y/b.y,a.z/b.z);
 }
-inline __device__ float3 operator*(float3 a,float3 b) {
-  return make_float3(a.x*b.x,a.y*b.y,a.z*b.z);
+inline __device__ float4 operator/(float4 a,float4 b) {
+  return make_float4(a.x/b.x,a.y/b.y,a.z/b.z, a.w/b.w);
 }
-inline __device__ float3 operator-(float3 a,float3 b) {
-  return make_float3(a.x-b.x,a.y-b.y,a.z-b.z);
+
+inline __device__ float4 operator*(float4 b, float a) {
+  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
+}
+inline __device__ float3 operator*(float3 b, float a) {
+  return make_float3(a*b.x,a*b.y,a*b.z);
+}
+inline __device__ float4 operator*(float a,float4 b) {
+  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
+}
+inline __device__ float3 operator*(float a,float3 b) {
+  return make_float3(a*b.x,a*b.y,a*b.z);
 }
 inline __device__ float2 operator*(float a,float2 b) {
   return make_float2(a*b.x,a*b.y);
 }
+inline __device__ float4 operator*(float4 a,float4 b) {
+  return make_float4(a.x*b.x,a.y*b.y,a.z*b.z,a.w*b.w);
+}
+inline __device__ float3 operator*(float3 a,float3 b) {
+  return make_float3(a.x*b.x,a.y*b.y,a.z*b.z);
+}
+
+inline __device__ float4 operator+(float4 a,float4 b) {
+  return make_float4(a.x+b.x,a.y+b.y,a.z+b.z,a.w+b.w);
+}
+inline __device__ float3 operator+(float3 a,float3 b) {
+  return make_float3(a.x+b.x,a.y+b.y,a.z+b.z);
+}
+inline __device__ int3 operator+(int3 a,int3 b) {
+  return make_int3(a.x+b.x,a.y+b.y,a.z+b.z);
+}
 inline __device__ float2 operator+(float2 a,float2 b) {
   return make_float2(a.x+b.x,a.y+b.y);
 }
+
+inline __device__ float4 operator-(float4 a,float4 b) {
+  return make_float4(a.x-b.x,a.y-b.y,a.z-b.z,a.w-b.w);
+}
+inline __device__ float3 operator-(float3 a,float3 b) {
+  return make_float3(a.x-b.x,a.y-b.y,a.z-b.z);
+}
 inline __device__ float2 operator-(float2 a,float2 b) {
   return make_float2(a.x-b.x,a.y-b.y);
+}
+
+inline __device__ void operator*=(float4 &a, float b) {
+  a = make_float4(a.x * b, a.y * b, a.z * b, a.w * b);
+}
+
+inline __device__ void operator+=(float4 &a, float b) {
+  a = make_float4(a.x + b, a.y + b, a.z + b, a.w + b);
+}
+inline __device__ void operator+=(float3 &a, float b) {
+  a = make_float3(a.x + b, a.y + b, a.z + b);
+}
+inline __device__ void operator+=(float3 &a, float3 b) {
+  a = make_float3(a.x + b.x, a.y + b.y, a.z + b.z);
+}
+inline __device__ void operator+=(float4 &a, float4 b) {
+  a = make_float4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+}
+
+inline __device__ void operator-=(float4 &a, float b) {
+  a = make_float4(a.x - b, a.y - b, a.z - b, a.w - b);
+}
+inline __device__ void operator-=(float3 &a, float b) {
+  a = make_float3(a.x - b, a.y - b, a.z - b);
+}
+inline __device__ void operator-=(float3 &a, float3 b) {
+  a = make_float3(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+inline __device__ void operator-=(float4 &a, float4 b) {
+  a = make_float4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+}
+
+inline __device__ void operator*=(float4 &a, float4 b) {
+  a = make_float4(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
 }
 
 struct __attribute__((device_builtin)) dim3
@@ -233,6 +324,65 @@ struct __attribute__((device_builtin)) dim4
 };
 typedef __attribute__((device_builtin)) struct dim4 dim4;
 
+extern float length(float1 v);
+extern float length(float2 v);
+extern float length(float3 v);
+extern float length(float4 v);
+
+extern float dot(float  a, float  b);
+extern float dot(float1 a, float1 b);
+extern float dot(float2 a, float2 b);
+extern float dot(float3 a, float3 b);
+extern float dot(float4 a, float4 b);
+
+extern float  max(float  a, float  b);
+extern float1 max(float1 a, float1 b);
+extern float2 max(float2 a, float2 b);
+extern float3 max(float3 a, float3 b);
+extern float4 max(float4 a, float4 b);
+
+extern float  min(float  a, float  b);
+extern float1 min(float1 a, float1 b);
+extern float2 min(float2 a, float2 b);
+extern float3 min(float3 a, float3 b);
+extern float4 min(float4 a, float4 b);
+
+extern float  lerp(float a, float b, float w);
+extern float1 lerp(float1 a, float1 b, float1 w);
+extern float2 lerp(float2 a, float2 b, float2 w);
+extern float3 lerp(float3 a, float3 b, float3 w);
+extern float4 lerp(float4 a, float4 b, float4 w);
+
+extern float1 lerp(float1 a, float1 b, float w);
+extern float2 lerp(float2 a, float2 b, float w);
+extern float3 lerp(float3 a, float3 b, float w);
+extern float4 lerp(float4 a, float4 b, float w);
+
+extern float3 cross(float3 a, float3 b);
+
+extern float fminf ( float  x, float  y );
+extern float3 fminf ( float3  x, float3  y );
+extern float fmaxf ( float  x, float  y );
+extern float3 fmaxf ( float3  x, float3  y );
+
+__device__ float fabs(float v);
+__device__ float2 fabs(float2 v);
+__device__ float3 fabs(float3 v);
+__device__ float4 fabs(float4 v);
+
+extern float  saturate(float x);
+extern float1 saturate(float1 x);
+extern float2 saturate(float2 x);
+extern float3 saturate(float3 x);
+extern float4 saturate(float4 x);
+
+extern float normalize(float v);
+__device__ float2 normalize(float2 v);
+__device__ float3 normalize(float3 v);
+__device__ float4 normalize(float4 v);
+
+#define __saturatef saturate
+
 uint3 __attribute__((device_builtin)) extern const threadIdx;
 uint3 __attribute__((device_builtin)) extern const blockIdx;
 dim3 __attribute__((device_builtin)) extern const blockDim;
@@ -240,6 +390,22 @@ dim3 __attribute__((device_builtin)) extern const gridDim;
 int __attribute__((device_builtin)) extern const warpSize;
 
 extern __attribute__((annotate("device"))) __attribute__((device_builtin)) void __syncthreads(void);
+extern __device__ int atomicInc(int * address, int val);
+extern __device__ unsigned int atomicInc(unsigned int * address, int val);
+
+extern __device__ int atomicDec(int * address, int val);
+extern __device__ unsigned int atomicDec(unsigned int * address, int val);
+
+extern __device__ int atomicCAS(int * address, int val, int val2);
+extern __device__ int atomicAnd(int * address, int val);
+extern __device__ int atomicOr(int * address, int val);
+extern __device__ int atomicXor(int * address, int val);
+extern __device__ int atomicMin(int * address, int val);
+extern __device__ int atomicMax(int * address, int val);
+extern __device__ int atomicExch(int * address, int val);
+extern __device__ int atomicSub(int * address, int val);
+extern __device__ int atomicAdd(int * address, int val);
+extern __device__ unsigned int atomicAdd(unsigned int * address, int val);
 extern __device__ long long atomicAdd(long long* address, int val);
 extern __device__ unsigned long long atomicAdd(unsigned long long* address, int val);
 

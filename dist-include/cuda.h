@@ -2,8 +2,57 @@
 
 #define CUDA_H
 
+#ifndef _PTRDIFF_T_DEFINED
+typedef long int ptrdiff_t;
+#define _PTRDIFF_T_DEFINED
+#endif
+
+#ifndef __cplusplus
+#ifndef _WCHAR_T_DEFINED
+typedef short wchar_t;
+#define _WCHAR_T_DEFINED
+#endif
+#endif
+
+// Appease mingw
+#ifdef __need_wint_t
+typedef short wint_t;
+#endif
+
+#ifndef NULL
+#if defined(__cplusplus)
+#define NULL 0
+#else
+#define NULL ((void *)0)
+#endif
+#endif
+
 #ifndef size_t
 typedef unsigned int size_t;
+#endif
+
+#ifndef int8_t
+typedef signed char int8_t;
+#endif
+
+#ifndef int16_t
+typedef signed short int16_t;
+#endif
+
+#ifndef int32_t
+typedef signed int int32_t;
+#endif
+
+#ifndef uint8_t
+typedef unsigned char uint8_t;
+#endif
+
+#ifndef uint16_t
+typedef unsigned short uint16_t;
+#endif
+
+#ifndef uint32_t
+typedef unsigned int uint32_t;
 #endif
 
 extern void __requires(bool);

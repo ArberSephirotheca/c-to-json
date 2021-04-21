@@ -20,6 +20,10 @@ build-rh610:
 
 bundle:
   stage: deploy
-  trigger: umb-svl/faial
+  trigger:
+    project: umb-svl/faial
+    branch: $CI_COMMIT_BRANCH
   only:
+    # Build tarball bundles of Faial for the following branches:
     - master
+    - cav21

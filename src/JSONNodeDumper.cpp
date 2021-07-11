@@ -198,14 +198,9 @@ void JSONNodeDumper::writeBareSourceLocation(SourceLocation Loc) {
   PresumedLoc Presumed = SM->getPresumedLoc(Loc);
 
   if (Presumed.isValid()) {
-    if (LastLocFilename != Presumed.getFilename()) {
-      JOS.attribute("file", Presumed.getFilename());
-      JOS.attribute("line", Presumed.getLine());
-    } else if (LastLocLine != Presumed.getLine())
-      JOS.attribute("line", Presumed.getLine());
+    JOS.attribute("file", Presumed.getFilename());
+    JOS.attribute("line", Presumed.getLine());
     JOS.attribute("col", Presumed.getColumn());
-//    JOS.attribute("tokLen",
-//                  Lexer::MeasureTokenLength(Loc, SM, Context->getLangOpts()));
     LastLocFilename = Presumed.getFilename();
     LastLocLine = Presumed.getLine();
   }

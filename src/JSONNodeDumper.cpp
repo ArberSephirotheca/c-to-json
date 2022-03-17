@@ -31,6 +31,35 @@ void JSONNodeDumper::addPreviousDeclaration(const Decl *D) {
   llvm_unreachable("Decl that isn't part of DeclNodes.inc!");
 }
 
+void JSONNodeDumper::Visit(const concepts::Requirement *R) {
+   if (!R)
+     return;
+  
+   switch (R->getKind()) {
+   case concepts::Requirement::RK_Type:
+     JOS.attribute("kind", "TypeRequirement");
+     break;
+   case concepts::Requirement::RK_Simple:
+     JOS.attribute("kind", "SimpleRequirement");
+     break;
+   case concepts::Requirement::RK_Compound:
+     JOS.attribute("kind", "CompoundRequirement");
+     break;
+   case concepts::Requirement::RK_Nested:
+     JOS.attribute("kind", "NestedRequirement");
+     break;
+   }
+  
+   if (auto *ER = dyn_cast<concepts::ExprRequirement>(R))
+     attributeOnlyIfTrue("noexcept", ER->hasNoexceptRequirement());
+  
+   attributeOnlyIfTrue("isDependent", R->isDependent());
+   if (!R->isDependent())
+     JOS.attribute("satisfied", R->isSatisfied());
+   attributeOnlyIfTrue("containsUnexpandedPack",
+                       R->containsUnexpandedParameterPack());
+ }
+ 
 void JSONNodeDumper::Visit(const Attr *A) {
   const char *AttrName = nullptr;
   switch (A->getKind()) {
@@ -77,7 +106,7 @@ void JSONNodeDumper::Visit(const Stmt *S) {
     switch (E->getValueKind()) {
     case VK_LValue: Category = "lvalue"; break;
     case VK_XValue: Category = "xvalue"; break;
-    case VK_RValue: Category = "rvalue"; break;
+    case VK_PRValue: Category = "rvalue"; break;
     }
     JOS.attribute("valueCategory", Category);
   }
@@ -124,9 +153,6 @@ void JSONNodeDumper::Visit(const Decl *D) {
     JOS.attribute("isUsed", true);
   else if (D->isThisDeclarationReferenced())
     JOS.attribute("isReferenced", true);
-
-  if (const auto *ND = dyn_cast<NamedDecl>(D))
-    attributeOnlyIfTrue("isHidden", ND->isHidden());
 
   if (D->getLexicalDeclContext() != D->getDeclContext())
     JOS.attribute("parentDeclContext",
@@ -587,6 +613,12 @@ void JSONNodeDumper::VisitVectorType(const VectorType *VT) {
   case VectorType::NeonPolyVector:
     JOS.attribute("vectorKind", "neon poly");
     break;
+  case VectorType::SveFixedLengthDataVector:
+    JOS.attribute("vectorKind", "fixed-length sve data vector");
+    break;
+  case VectorType::SveFixedLengthPredicateVector:
+    JOS.attribute("vectorKind", "fixed-length sve predicate vector");
+    break;
   }
 }
 
@@ -967,38 +999,7 @@ void JSONNodeDumper::VisitObjCCompatibleAliasDecl(
 void JSONNodeDumper::VisitObjCPropertyDecl(const ObjCPropertyDecl *D) {
   VisitNamedDecl(D);
   JOS.attribute("type", createQualType(D->getType()));
-
-  switch (D->getPropertyImplementation()) {
-  case ObjCPropertyDecl::None: break;
-  case ObjCPropertyDecl::Required: JOS.attribute("control", "required"); break;
-  case ObjCPropertyDecl::Optional: JOS.attribute("control", "optional"); break;
-  }
-  
-  ObjCPropertyDecl::PropertyAttributeKind Attrs = D->getPropertyAttributes();
-  if (Attrs != ObjCPropertyDecl::OBJC_PR_noattr) {
-    if (Attrs & ObjCPropertyDecl::OBJC_PR_getter)
-      JOS.attribute("getter", createBareDeclRef(D->getGetterMethodDecl()));
-    if (Attrs & ObjCPropertyDecl::OBJC_PR_setter)
-      JOS.attribute("setter", createBareDeclRef(D->getSetterMethodDecl()));
-    attributeOnlyIfTrue("readonly", Attrs & ObjCPropertyDecl::OBJC_PR_readonly);
-    attributeOnlyIfTrue("assign", Attrs & ObjCPropertyDecl::OBJC_PR_assign);
-    attributeOnlyIfTrue("readwrite",
-                        Attrs & ObjCPropertyDecl::OBJC_PR_readwrite);
-    attributeOnlyIfTrue("retain", Attrs & ObjCPropertyDecl::OBJC_PR_retain);
-    attributeOnlyIfTrue("copy", Attrs & ObjCPropertyDecl::OBJC_PR_copy);
-    attributeOnlyIfTrue("nonatomic",
-                        Attrs & ObjCPropertyDecl::OBJC_PR_nonatomic);
-    attributeOnlyIfTrue("atomic", Attrs & ObjCPropertyDecl::OBJC_PR_atomic);
-    attributeOnlyIfTrue("weak", Attrs & ObjCPropertyDecl::OBJC_PR_weak);
-    attributeOnlyIfTrue("strong", Attrs & ObjCPropertyDecl::OBJC_PR_strong);
-    attributeOnlyIfTrue("unsafe_unretained",
-                        Attrs & ObjCPropertyDecl::OBJC_PR_unsafe_unretained);
-    attributeOnlyIfTrue("class", Attrs & ObjCPropertyDecl::OBJC_PR_class);
-    attributeOnlyIfTrue("nullability",
-                        Attrs & ObjCPropertyDecl::OBJC_PR_nullability);
-    attributeOnlyIfTrue("null_resettable",
-                        Attrs & ObjCPropertyDecl::OBJC_PR_null_resettable);
-  }
+  // We do not care about objective C code
 }
 
 void JSONNodeDumper::VisitObjCPropertyImplDecl(const ObjCPropertyImplDecl *D) {
@@ -1026,28 +1027,7 @@ void JSONNodeDumper::VisitObjCMessageExpr(const ObjCMessageExpr *OME) {
 
   OME->getSelector().print(OS);
   JOS.attribute("selector", OS.str());
-
-  switch (OME->getReceiverKind()) {
-  case ObjCMessageExpr::Instance:
-    JOS.attribute("receiverKind", "instance");
-    break;
-  case ObjCMessageExpr::Class:
-    JOS.attribute("receiverKind", "class");
-    JOS.attribute("classType", createQualType(OME->getClassReceiver()));
-    break;
-  case ObjCMessageExpr::SuperInstance:
-    JOS.attribute("receiverKind", "super (instance)");
-    JOS.attribute("superType", createQualType(OME->getSuperType()));
-    break;
-  case ObjCMessageExpr::SuperClass:
-    JOS.attribute("receiverKind", "super (class)");
-    JOS.attribute("superType", createQualType(OME->getSuperType()));
-    break;
-  }
-
-  //QualType CallReturnTy = OME->getCallReturnType(Context);
-  //if (OME->getType() != CallReturnTy)
-  //  JOS.attribute("callReturnType", createQualType(CallReturnTy));
+  // We do not care about objective C
 }
 
 void JSONNodeDumper::VisitObjCBoxedExpr(const ObjCBoxedExpr *OBE) {
@@ -1245,9 +1225,6 @@ void JSONNodeDumper::VisitCXXTypeidExpr(const CXXTypeidExpr *CTE) {
   if (CTE->isTypeOperand()) {
     QualType Unadjusted = CTE->getTypeOperandSourceInfo()->getType();
     JOS.attribute("typeArg", createQualType(Unadjusted));
-    //QualType Adjusted = CTE->getTypeOperand(Context);
-    //if (Adjusted != Unadjusted)
-    //  JOS.attribute("adjustedTypeArg", createQualType(Adjusted));
   }
 }
 
@@ -1303,14 +1280,23 @@ void JSONNodeDumper::VisitCXXConstructExpr(const CXXConstructExpr *CE) {
 }
 
 void JSONNodeDumper::VisitExprWithCleanups(const ExprWithCleanups *EWC) {
-  attributeOnlyIfTrue("cleanupsHaveSideEffects",
-                      EWC->cleanupsHaveSideEffects());
-  if (EWC->getNumObjects()) {
-    JOS.attributeArray("cleanups", [this, EWC] {
-      for (const ExprWithCleanups::CleanupObject &CO : EWC->getObjects())
-        JOS.value(createBareDeclRef(CO));
-    });
-  }
+    attributeOnlyIfTrue("cleanupsHaveSideEffects",
+                        EWC->cleanupsHaveSideEffects());
+    if (EWC->getNumObjects()) {
+        JOS.attributeArray("cleanups", [this, EWC] {
+        for (const ExprWithCleanups::CleanupObject &CO : EWC->getObjects())
+            if (auto *BD = CO.dyn_cast<BlockDecl *>()) {
+            JOS.value(createBareDeclRef(BD));
+            } else if (auto *CLE = CO.dyn_cast<CompoundLiteralExpr *>()) {
+            llvm::json::Object Obj;
+            Obj["id"] = createPointerRepresentation(CLE);
+            Obj["kind"] = CLE->getStmtClassName();
+            JOS.value(std::move(Obj));
+            } else {
+            llvm_unreachable("unexpected cleanup object type");
+            }
+        });
+    }
 }
 
 void JSONNodeDumper::VisitCXXBindTemporaryExpr(
@@ -1365,9 +1351,10 @@ void JSONNodeDumper::VisitCXXDependentScopeMemberExpr(
 }
 
 void JSONNodeDumper::VisitIntegerLiteral(const IntegerLiteral *IL) {
-  JOS.attribute("value",
-                IL->getValue().toString(
-                    /*Radix=*/10, IL->getType()->isSignedIntegerType()));
+   llvm::SmallString<16> Buffer;
+   IL->getValue().toString(Buffer,
+                           /*Radix=*/10, IL->getType()->isSignedIntegerType());
+   JOS.attribute("value", Buffer);
 }
 void JSONNodeDumper::VisitCharacterLiteral(const CharacterLiteral *CL) {
   // FIXME: This should probably print the character literal as a string,
@@ -1471,34 +1458,12 @@ StringRef JSONNodeDumper::getCommentCommandName(unsigned CommandID) const {
 
 void JSONNodeDumper::visitTextComment(const comments::TextComment *C,
                                       const comments::FullComment *) {
-  JOS.attribute("text", C->getText());
+  // do not emit code for comments
 }
 
 void JSONNodeDumper::visitInlineCommandComment(
     const comments::InlineCommandComment *C, const comments::FullComment *) {
-  JOS.attribute("name", getCommentCommandName(C->getCommandID()));
-
-  switch (C->getRenderKind()) {
-  case comments::InlineCommandComment::RenderNormal:
-    JOS.attribute("renderKind", "normal");
-    break;
-  case comments::InlineCommandComment::RenderBold:
-    JOS.attribute("renderKind", "bold");
-    break;
-  case comments::InlineCommandComment::RenderEmphasized:
-    JOS.attribute("renderKind", "emphasized");
-    break;
-  case comments::InlineCommandComment::RenderMonospaced:
-    JOS.attribute("renderKind", "monospaced");
-    break;
-  }
-
-  llvm::json::Array Args;
-  for (unsigned I = 0, E = C->getNumArgs(); I < E; ++I)
-    Args.push_back(C->getArgText(I));
-
-  if (!Args.empty())
-    JOS.attribute("args", std::move(Args));
+  // do not emit code for comments
 }
 
 void JSONNodeDumper::visitHTMLStartTagComment(

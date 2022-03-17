@@ -97,18 +97,22 @@ LLVM_ATTRIBUTE_NORETURN static void error(Twine Message) {
 }
 
 int main(int argc, const char **argv) {
-  CommonOptionsParser OptionsParser(argc, argv, AppCategory);
-  ClangTool Tool(OptionsParser.getCompilations(),
-                 OptionsParser.getSourcePathList());
+  if (auto ParserErr = CommonOptionsParser::create(argc, argv, AppCategory)) {
+    auto &OptionsParser = *ParserErr;
+    ClangTool Tool(OptionsParser.getCompilations(),
+                    OptionsParser.getSourcePathList());
 
-  std::error_code EC;
-  llvm::ToolOutputFile Out(OutputFileName, EC, llvm::sys::fs::F_Text);
-  if (EC)
-    error(EC.message());
+    std::error_code EC;
+    llvm::ToolOutputFile Out(OutputFileName, EC, llvm::sys::fs::OF_Text);
+    if (EC)
+        error(EC.message());
 
-  PrinterFactory ac(Out.os());
-  auto result = Tool.run(newFrontendActionFactory(&ac).get());
+    PrinterFactory ac(Out.os());
+    auto result = Tool.run(newFrontendActionFactory(&ac).get());
 
-  Out.keep();
-  return result;
+    Out.keep();
+    return result;
+  } else {
+    // XXX: print out error
+  }
 }

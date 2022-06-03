@@ -91,7 +91,7 @@ struct PrinterFactory {
   raw_ostream &Out;
 };
 
-LLVM_ATTRIBUTE_NORETURN static void error(Twine Message) {
+static void error(Twine Message) {
   WithColor::error() << Message << '\n';
   exit(1);
 }

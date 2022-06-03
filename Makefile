@@ -12,6 +12,7 @@ EXE = $(BUILD_DIR)/bin/c-to-json
 DESTDIR = /usr/local
 BINDIR = $(DESTDIR)/bin
 SHAREDIR = $(DESTDIR)/share
+GITLAB_CACHE = /tmp/gitlab-cache
 
 all: $(EXE)
 
@@ -23,6 +24,12 @@ $(BUILD_SRC): init
 
 $(EXE): $(SRC) $(BUILD_SRC)
 	(cd $(BUILD_DIR) && $(MAKE))
+
+gitlab-build:
+	 gitlab-runner exec docker build --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
+
+gitlab: gitlab-build
+
 
 install: $(EXE)
 	mkdir -p $(BINDIR)

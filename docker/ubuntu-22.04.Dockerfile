@@ -1,4 +1,4 @@
-FROM ubuntu:20.04
+FROM ubuntu:22.04
 
 # https://serverfault.com/a/1016972
 ARG DEBIAN_FRONTEND="noninteractive"
@@ -14,6 +14,6 @@ RUN apt-get update && \
       ninja-build \
       cmake \
       upx-ucl \
-      python && \
+      python3 && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

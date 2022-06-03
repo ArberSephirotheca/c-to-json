@@ -5,9 +5,9 @@ This tool serializes the AST of a C file as a JSON object.
 ### [Download `c-to-json-bin.tar.bz2` for Linux x86-64bits](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/master/raw/build/c-to-json-bin.tar.bz2?job=build-rh610&inline=false)
 
 
-# Build from source (Ubuntu 20.04)
+# Build from source (Ubuntu 22.04)
 
-**Requires LLVM 9.0 or higher**
+**Requires LLVM 13.0 or higher**
 
 ```bash
 $ apt-get install -y \
@@ -20,7 +20,7 @@ $ apt-get install -y \
       ninja-build \
       cmake \
       upx-ucl \
-      python
+      python3
 $ make       # compiles c-to-json
 $ make bdist # generates the binary distribution
 $ ls build/c-to-json-bin.tar.bz2 # should generate a c-to-json.tar.bz2

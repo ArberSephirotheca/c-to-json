@@ -1,4 +1,4 @@
-FROM registry.gitlab.com/umb-svl/c-to-json/base-ubuntu-20.04
+FROM registry.gitlab.com/umb-svl/c-to-json/base-ubuntu-22.04
 
 RUN mkdir -p /build
 ADD . /build

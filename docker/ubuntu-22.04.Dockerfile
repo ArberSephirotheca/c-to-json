@@ -8,6 +8,7 @@ RUN apt-get update && \
       llvm-dev \
       libclang-dev \
       build-essential \
+      zlib1g-dev \
       m4 \
       git \
       lld \

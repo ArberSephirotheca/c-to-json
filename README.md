@@ -47,7 +47,10 @@ dist
 └── share
     └── c-to-json
         └── include
-            └── cuda.h
-
-4 directories, 3 files
+            ├── cuda_curand.h
+            ├── cuda.h
+            ├── cuda_textures.h
+            ├── stdarg.h
+            └── stddef.h
+4 directories, 7 files
 ```

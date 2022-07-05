@@ -1,0 +1,12 @@
+namespace std {
+class ostream {
+    public:
+    ostream& operator<< (short);
+    ostream& operator<< (const char*);
+};
+
+class wostream {
+};
+extern ostream cout;
+extern wostream wcout;
+}

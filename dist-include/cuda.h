@@ -2,6 +2,15 @@
 
 #define CUDA_H
 
+/* ------- */
+#define __constant__ __attribute__((constant))
+#define __device__ __attribute__((device))
+#define __global__ __attribute__((global))
+#define __host__ __attribute__((host))
+#define __shared__ __attribute__((shared))
+#define __managed__ __attribute__((managed))
+
+
 #ifndef _PTRDIFF_T_DEFINED
 typedef long int ptrdiff_t;
 #define _PTRDIFF_T_DEFINED
@@ -104,27 +113,27 @@ extern float tanhf(float x);
 
 extern float length(float v);
 extern void __sincosf( float  x, float* sptr, float* cptr );
-extern double pow(double x, double y);
-extern float rsqrtf(float x);
-extern float sqrtf(float x);
-extern float exp(float x);
-extern float expf(float x);
-extern float __expf(float x);
-extern float exp2f(float x);
-extern float logf(float x);
-extern float __logf(float x);
-extern float log2f(float x);
-extern float log10f(float x);
-extern float log1pf(float x);
-extern float fabsf(float x);
-extern int __ffs(int x);
-extern float abs(float x);
-extern float sinf(float x);
-extern float cosf(float x);
-extern float tanf(float x);
-extern double sin(double x);
-extern double cos(double x);
-extern double tan(double x);
+extern __device__ double pow(double x, double y);
+extern __device__ float rsqrtf(float x);
+extern __device__ float sqrtf(float x);
+extern __device__ float exp(float x);
+extern __device__ float expf(float x);
+extern __device__ float __expf(float x);
+extern __device__ float exp2f(float x);
+extern __device__ float logf(float x);
+extern __device__ float __logf(float x);
+extern __device__ float log2f(float x);
+extern __device__ float log10f(float x);
+extern __device__ float log1pf(float x);
+extern __device__ float fabsf(float x);
+extern __device__ int __ffs(int x);
+extern __device__ float abs(float x);
+extern __device__ float sinf(float x);
+extern __device__ float cosf(float x);
+extern __device__ float tanf(float x);
+extern __device__ double sin(double x);
+extern __device__ double cos(double x);
+extern __device__ double tan(double x);
 
 extern float atanf(float x);
 
@@ -142,13 +151,6 @@ extern float clamp(float f, float a, float b);
 /* INTEGER INTRINSICS */
 extern int __clz(int x);
 
-
-/* ------- */
-#define __constant__ __attribute__((annotate("constant")))
-#define __device__ __attribute__((annotate("device")))
-#define __global__ __attribute__((annotate("global")))
-#define __shared__ __attribute__((annotate("shared")))
-#define __host__ __attribute__((annotate("host")))
 
 typedef unsigned short ushort;
 typedef unsigned int uint;
@@ -361,69 +363,79 @@ inline __device__ void operator*=(float4 &a, float4 b) {
   a = make_float4(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
 }
 
-struct __attribute__((device_builtin)) dim3
-{
-    unsigned int x, y, z;
+struct dim3 {
+  unsigned int x, y, z;
+  __host__ __device__ dim3(
+    unsigned int x,
+    unsigned int y = 1,
+    unsigned int z = 1
+  ) : x(x), y(y), z(z) {}
 };
-typedef __attribute__((device_builtin)) struct dim3 dim3;
 
-struct __attribute__((device_builtin)) dim4
-{
-    unsigned int x, y, z, w;
+struct __attribute__((device_builtin)) dim4 {
+  unsigned int x, y, z, w;
+
+__host__ __device__ dim4(
+    unsigned int x,
+    unsigned int y = 1,
+    unsigned int z = 1,
+    unsigned int w = 1
+) : x(x), y(y), z(z), w(w) {}
 };
-typedef __attribute__((device_builtin)) struct dim4 dim4;
 
-extern float length(float1 v);
-extern float length(float2 v);
-extern float length(float3 v);
-extern float length(float4 v);
+//typedef __attribute__((device_builtin)) struct dim4 dim4;
 
-extern float dot(float  a, float  b);
-extern float dot(float1 a, float1 b);
-extern float dot(float2 a, float2 b);
-extern float dot(float3 a, float3 b);
-extern float dot(float4 a, float4 b);
+extern __device__ float length(float1 v);
+extern __device__ float length(float2 v);
+extern __device__ float length(float3 v);
+extern __device__ float length(float4 v);
 
-extern float  max(float  a, float  b);
-extern float1 max(float1 a, float1 b);
-extern float2 max(float2 a, float2 b);
-extern float3 max(float3 a, float3 b);
-extern float4 max(float4 a, float4 b);
+extern __device__ float dot(float  a, float  b);
+extern __device__ float dot(float1 a, float1 b);
+extern __device__ float dot(float2 a, float2 b);
+extern __device__ float dot(float3 a, float3 b);
+extern __device__ float dot(float4 a, float4 b);
 
-extern float  min(float  a, float  b);
-extern float1 min(float1 a, float1 b);
-extern float2 min(float2 a, float2 b);
-extern float3 min(float3 a, float3 b);
-extern float4 min(float4 a, float4 b);
+extern __device__ float  max(float  a, float  b);
+extern __device__ float1 max(float1 a, float1 b);
+extern __device__ float2 max(float2 a, float2 b);
+extern __device__ float3 max(float3 a, float3 b);
+extern __device__ float4 max(float4 a, float4 b);
 
-extern float  lerp(float a, float b, float w);
-extern float1 lerp(float1 a, float1 b, float1 w);
-extern float2 lerp(float2 a, float2 b, float2 w);
-extern float3 lerp(float3 a, float3 b, float3 w);
-extern float4 lerp(float4 a, float4 b, float4 w);
+extern __device__ float  min(float  a, float  b);
+extern __device__ float1 min(float1 a, float1 b);
+extern __device__ float2 min(float2 a, float2 b);
+extern __device__ float3 min(float3 a, float3 b);
+extern __device__ float4 min(float4 a, float4 b);
 
-extern float1 lerp(float1 a, float1 b, float w);
-extern float2 lerp(float2 a, float2 b, float w);
-extern float3 lerp(float3 a, float3 b, float w);
-extern float4 lerp(float4 a, float4 b, float w);
+extern __device__ float  lerp(float a, float b, float w);
+extern __device__ float1 lerp(float1 a, float1 b, float1 w);
+extern __device__ float2 lerp(float2 a, float2 b, float2 w);
+extern __device__ float3 lerp(float3 a, float3 b, float3 w);
+extern __device__ float4 lerp(float4 a, float4 b, float4 w);
 
-extern float3 cross(float3 a, float3 b);
+extern __device__ float1 lerp(float1 a, float1 b, float w);
+extern __device__ float2 lerp(float2 a, float2 b, float w);
+extern __device__ float3 lerp(float3 a, float3 b, float w);
+extern __device__ float4 lerp(float4 a, float4 b, float w);
 
-extern float fminf ( float  x, float  y );
-extern float3 fminf ( float3  x, float3  y );
-extern float fmaxf ( float  x, float  y );
-extern float3 fmaxf ( float3  x, float3  y );
+extern __device__ float3 cross(float3 a, float3 b);
 
-__device__ float fabs(float v);
-__device__ float2 fabs(float2 v);
-__device__ float3 fabs(float3 v);
-__device__ float4 fabs(float4 v);
+extern __device__ float fminf ( float  x, float  y );
+extern __device__ float3 fminf ( float3  x, float3  y );
+extern __device__ float fmaxf ( float  x, float  y );
+extern __device__ float3 fmaxf ( float3  x, float3  y );
 
-extern float  saturate(float x);
-extern float1 saturate(float1 x);
-extern float2 saturate(float2 x);
-extern float3 saturate(float3 x);
-extern float4 saturate(float4 x);
+extern __device__ float fabs(float v);
+extern __device__ float2 fabs(float2 v);
+extern __device__ float3 fabs(float3 v);
+extern __device__ float4 fabs(float4 v);
+
+extern __device__ float  saturate(float x);
+extern __device__ float1 saturate(float1 x);
+extern __device__ float2 saturate(float2 x);
+extern __device__ float3 saturate(float3 x);
+extern __device__ float4 saturate(float4 x);
 
 extern float normalize(float v);
 __device__ float2 normalize(float2 v);
@@ -438,7 +450,7 @@ dim3 __attribute__((device_builtin)) extern const blockDim;
 dim3 __attribute__((device_builtin)) extern const gridDim;
 int __attribute__((device_builtin)) extern const warpSize;
 
-extern __attribute__((annotate("device"))) __attribute__((device_builtin)) void __syncthreads(void);
+extern __device__ __attribute__((device_builtin)) void __syncthreads(void);
 extern __device__ int atomicInc(int * address, int val);
 extern __device__ unsigned int atomicInc(unsigned int * address, int val);
 
@@ -454,8 +466,31 @@ extern __device__ int atomicMax(int * address, int val);
 extern __device__ int atomicExch(int * address, int val);
 extern __device__ int atomicSub(int * address, int val);
 extern __device__ int atomicAdd(int * address, int val);
+extern __device__ int atomicAdd(float * address, float val);
 extern __device__ unsigned int atomicAdd(unsigned int * address, int val);
 extern __device__ long long atomicAdd(long long* address, int val);
 extern __device__ unsigned long long atomicAdd(unsigned long long* address, int val);
 
+enum enumcudaError {};
+
+typedef enumcudaError cudaError_t;
+
+extern cudaError_t cudaMalloc( void** devPtr, size_t size );
+extern cudaError_t cudaMalloc( float** devPtr, size_t size );
+extern cudaError_t cudaMalloc( int** devPtr, size_t size );
+extern __host__ __device__ cudaError_t cudaFree ( void* devPtr );
+enum cudaMemcpyKind {
+    cudaMemcpyHostToHost = 0,
+    cudaMemcpyHostToDevice = 1,
+    cudaMemcpyDeviceToHost = 2,
+    cudaMemcpyDeviceToDevice = 3,
+    cudaMemcpyDefault = 4
+};
+extern cudaError_t cudaMemcpy (void* dst, const void* src, size_t count, cudaMemcpyKind kind);
+extern cudaError_t cudaDeviceReset (void);
+extern cudaError_t cudaDeviceSynchronize (void);
+
+typedef struct cudaStream *cudaStream_t;
+__host__ int cudaConfigureCall(dim3 gridSize, dim3 blockSize, size_t sharedSize = 0,
+                      cudaStream_t stream = 0);
 #endif /* CUDA_H */

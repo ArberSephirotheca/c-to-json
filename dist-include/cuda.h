@@ -64,8 +64,8 @@ typedef unsigned short uint16_t;
 typedef unsigned int uint32_t;
 #endif
 
-extern void __requires(bool);
-extern bool __is_pow2(int);
+extern __device__ void __requires(bool);
+extern __device__ bool __is_pow2(int);
 /* ------- */
 
 #define CUDART_PI_F             3.141592654f
@@ -104,15 +104,15 @@ extern void __skip_start();
 extern void __skip_end();
 
 /* C-1 */
-extern double log(double x);
-extern double sqrt(double x);
-extern double rsqrt(double x);
-extern float tanhf(float x);
+extern __device__ double log(double x);
+extern __device__ double sqrt(double x);
+extern __device__ double rsqrt(double x);
+extern __device__ float tanhf(float x);
 
 #define frexp(x, y) __NOP
 
-extern float length(float v);
-extern void __sincosf( float  x, float* sptr, float* cptr );
+extern __device__ float length(float v);
+extern __device__ void __sincosf( float  x, float* sptr, float* cptr );
 extern __device__ double pow(double x, double y);
 extern __device__ float rsqrtf(float x);
 extern __device__ float sqrtf(float x);
@@ -135,21 +135,21 @@ extern __device__ double sin(double x);
 extern __device__ double cos(double x);
 extern __device__ double tan(double x);
 
-extern float atanf(float x);
+extern __device__ float atanf(float x);
 
 /* C-2 */
-extern float __fdividef(float x, float y);
-extern double round(double x);
-extern double floor(double x);
-extern float ceilf(float x);
-extern float floorf(float x);
-extern float fminf(float x, float y);
+extern __device__ float __fdividef(float x, float y);
+extern __device__ double round(double x);
+extern __device__ double floor(double x);
+extern __device__ float ceilf(float x);
+extern __device__ float floorf(float x);
+extern __device__ float fminf(float x, float y);
 
 /* cuda_vectors.h */
-extern float clamp(float f, float a, float b);
+extern __device__ float clamp(float f, float a, float b);
 
 /* INTEGER INTRINSICS */
-extern int __clz(int x);
+extern __device__ int __clz(int x);
 
 
 typedef unsigned short ushort;
@@ -437,10 +437,10 @@ extern __device__ float2 saturate(float2 x);
 extern __device__ float3 saturate(float3 x);
 extern __device__ float4 saturate(float4 x);
 
-extern float normalize(float v);
-__device__ float2 normalize(float2 v);
-__device__ float3 normalize(float3 v);
-__device__ float4 normalize(float4 v);
+extern __device__ float normalize(float v);
+extern __device__ float2 normalize(float2 v);
+extern __device__ float3 normalize(float3 v);
+extern __device__ float4 normalize(float4 v);
 
 #define __saturatef saturate
 

@@ -9,7 +9,10 @@ fi
 filename="$1"
 
 shift
-"$PREFIX"/bin/c-to-json "$filename" -- -x c++ \
+"$PREFIX"/bin/c-to-json "$filename" -- \
+  -x cuda \
+  -nocudainc \
+  -nocudalib \
   -I"$PREFIX/share/c-to-json/include" \
   -include "$PREFIX/share/c-to-json/include/cuda.h" \
   -include "$PREFIX/share/c-to-json/include/cuda_textures.h" \

@@ -475,6 +475,10 @@ enum enumcudaError {};
 
 typedef enumcudaError cudaError_t;
 
+__host__ __device__ const char* cudaGetErrorName (cudaError_t error);
+__host__ __device__ const char* cudaGetErrorString (cudaError_t error);
+extern int cudaSuccess;
+
 extern cudaError_t cudaMalloc( void** devPtr, size_t size );
 extern cudaError_t cudaMalloc( float** devPtr, size_t size );
 extern cudaError_t cudaMalloc( int** devPtr, size_t size );
@@ -491,6 +495,7 @@ extern cudaError_t cudaDeviceReset (void);
 extern cudaError_t cudaDeviceSynchronize (void);
 
 typedef struct cudaStream *cudaStream_t;
+template <class T> __host__ cudaError_t cudaLaunchKernel( const T* func, dim3 gridDim, dim3 blockDim, void** args, size_t sharedMem = 0, cudaStream_t stream = 0 );
 __host__ int cudaConfigureCall(dim3 gridSize, dim3 blockSize, size_t sharedSize = 0,
                       cudaStream_t stream = 0);
 #endif /* CUDA_H */

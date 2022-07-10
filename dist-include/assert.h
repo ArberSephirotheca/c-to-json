@@ -1,0 +1,1 @@
+#define assert __requires

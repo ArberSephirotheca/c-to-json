@@ -13,6 +13,7 @@ shift
   -x cuda \
   -nocudainc \
   -nocudalib \
+  -Wno-pragma-once-outside-header \
   -I"$PREFIX/share/c-to-json/include" \
   -include "$PREFIX/share/c-to-json/include/cuda.h" \
   -include "$PREFIX/share/c-to-json/include/cuda_textures.h" \

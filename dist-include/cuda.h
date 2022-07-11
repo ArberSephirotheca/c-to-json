@@ -154,6 +154,7 @@ extern __device__ int __clz(int x);
 
 typedef unsigned short ushort;
 typedef unsigned int uint;
+typedef long int int64_t;
 
 /* See Table B-1 in CUDA Specification */
 /* From vector_functions.h */
@@ -396,6 +397,15 @@ extern __device__ float dot(float2 a, float2 b);
 extern __device__ float dot(float3 a, float3 b);
 extern __device__ float dot(float4 a, float4 b);
 
+namespace std {
+template <class T> const T& max (const T& a, const T& b) {
+  return (a<b)?b:a;
+}
+template <class T> const T& min (const T& a, const T& b) {
+  return (a<b)?a:b;
+}
+}
+
 extern __device__ float  max(float  a, float  b);
 extern __device__ float1 max(float1 a, float1 b);
 extern __device__ float2 max(float2 a, float2 b);
@@ -475,9 +485,129 @@ enum enumcudaError {};
 
 typedef enumcudaError cudaError_t;
 
-__host__ __device__ const char* cudaGetErrorName (cudaError_t error);
-__host__ __device__ const char* cudaGetErrorString (cudaError_t error);
-extern int cudaSuccess;
+enum cudaDeviceAttr {
+cudaDevAttrMaxThreadsPerBlock = 1,
+cudaDevAttrMaxBlockDimX = 2,
+cudaDevAttrMaxBlockDimY = 3,
+cudaDevAttrMaxBlockDimZ = 4,
+cudaDevAttrMaxGridDimX = 5,
+cudaDevAttrMaxGridDimY = 6,
+cudaDevAttrMaxGridDimZ = 7,
+cudaDevAttrMaxSharedMemoryPerBlock = 8,
+cudaDevAttrTotalConstantMemory = 9,
+cudaDevAttrWarpSize = 10,
+cudaDevAttrMaxPitch = 11,
+cudaDevAttrMaxRegistersPerBlock = 12,
+cudaDevAttrClockRate = 13,
+cudaDevAttrTextureAlignment = 14,
+cudaDevAttrGpuOverlap = 15,
+cudaDevAttrMultiProcessorCount = 16,
+cudaDevAttrKernelExecTimeout = 17,
+cudaDevAttrIntegrated = 18,
+cudaDevAttrCanMapHostMemory = 19,
+cudaDevAttrComputeMode = 20,
+cudaDevAttrMaxTexture1DWidth = 21,
+cudaDevAttrMaxTexture2DWidth = 22,
+cudaDevAttrMaxTexture2DHeight = 23,
+cudaDevAttrMaxTexture3DWidth = 24,
+cudaDevAttrMaxTexture3DHeight = 25,
+cudaDevAttrMaxTexture3DDepth = 26,
+cudaDevAttrMaxTexture2DLayeredWidth = 27,
+cudaDevAttrMaxTexture2DLayeredHeight = 28,
+cudaDevAttrMaxTexture2DLayeredLayers = 29,
+cudaDevAttrSurfaceAlignment = 30,
+cudaDevAttrConcurrentKernels = 31,
+cudaDevAttrEccEnabled = 32,
+cudaDevAttrPciBusId = 33,
+cudaDevAttrPciDeviceId = 34,
+cudaDevAttrTccDriver = 35,
+cudaDevAttrMemoryClockRate = 36,
+cudaDevAttrGlobalMemoryBusWidth = 37,
+cudaDevAttrL2CacheSize = 38,
+cudaDevAttrMaxThreadsPerMultiProcessor = 39,
+cudaDevAttrAsyncEngineCount = 40,
+cudaDevAttrUnifiedAddressing = 41,
+cudaDevAttrMaxTexture1DLayeredWidth = 42,
+cudaDevAttrMaxTexture1DLayeredLayers = 43,
+cudaDevAttrMaxTexture2DGatherWidth = 45,
+cudaDevAttrMaxTexture2DGatherHeight = 46,
+cudaDevAttrMaxTexture3DWidthAlt = 47,
+cudaDevAttrMaxTexture3DHeightAlt = 48,
+cudaDevAttrMaxTexture3DDepthAlt = 49,
+cudaDevAttrPciDomainId = 50,
+cudaDevAttrTexturePitchAlignment = 51,
+cudaDevAttrMaxTextureCubemapWidth = 52,
+cudaDevAttrMaxTextureCubemapLayeredWidth = 53,
+cudaDevAttrMaxTextureCubemapLayeredLayers = 54,
+cudaDevAttrMaxSurface1DWidth = 55,
+cudaDevAttrMaxSurface2DWidth = 56,
+cudaDevAttrMaxSurface2DHeight = 57,
+cudaDevAttrMaxSurface3DWidth = 58,
+cudaDevAttrMaxSurface3DHeight = 59,
+cudaDevAttrMaxSurface3DDepth = 60,
+cudaDevAttrMaxSurface1DLayeredWidth = 61,
+cudaDevAttrMaxSurface1DLayeredLayers = 62,
+cudaDevAttrMaxSurface2DLayeredWidth = 63,
+cudaDevAttrMaxSurface2DLayeredHeight = 64,
+cudaDevAttrMaxSurface2DLayeredLayers = 65,
+cudaDevAttrMaxSurfaceCubemapWidth = 66,
+cudaDevAttrMaxSurfaceCubemapLayeredWidth = 67,
+cudaDevAttrMaxSurfaceCubemapLayeredLayers = 68,
+cudaDevAttrMaxTexture1DLinearWidth = 69,
+cudaDevAttrMaxTexture2DLinearWidth = 70,
+cudaDevAttrMaxTexture2DLinearHeight = 71,
+cudaDevAttrMaxTexture2DLinearPitch = 72,
+cudaDevAttrMaxTexture2DMipmappedWidth = 73,
+cudaDevAttrMaxTexture2DMipmappedHeight = 74,
+cudaDevAttrComputeCapabilityMajor = 75,
+cudaDevAttrComputeCapabilityMinor = 76,
+cudaDevAttrMaxTexture1DMipmappedWidth = 77,
+cudaDevAttrStreamPrioritiesSupported = 78,
+cudaDevAttrGlobalL1CacheSupported = 79,
+cudaDevAttrLocalL1CacheSupported = 80,
+cudaDevAttrMaxSharedMemoryPerMultiprocessor = 81,
+cudaDevAttrMaxRegistersPerMultiprocessor = 82,
+cudaDevAttrManagedMemory = 83,
+cudaDevAttrIsMultiGpuBoard = 84,
+cudaDevAttrMultiGpuBoardGroupID = 85,
+cudaDevAttrHostNativeAtomicSupported = 86,
+cudaDevAttrSingleToDoublePrecisionPerfRatio = 87,
+cudaDevAttrPageableMemoryAccess = 88,
+cudaDevAttrConcurrentManagedAccess = 89,
+cudaDevAttrComputePreemptionSupported = 90,
+cudaDevAttrCanUseHostPointerForRegisteredMem = 91,
+cudaDevAttrReserved92 = 92,
+cudaDevAttrReserved93 = 93,
+cudaDevAttrReserved94 = 94,
+cudaDevAttrCooperativeLaunch = 95,
+cudaDevAttrCooperativeMultiDeviceLaunch = 96,
+cudaDevAttrMaxSharedMemoryPerBlockOptin = 97,
+cudaDevAttrCanFlushRemoteWrites = 98,
+cudaDevAttrHostRegisterSupported = 99,
+cudaDevAttrPageableMemoryAccessUsesHostPageTables = 100,
+cudaDevAttrDirectManagedMemAccessFromHost = 101,
+cudaDevAttrMaxBlocksPerMultiprocessor = 106,
+cudaDevAttrMaxPersistingL2CacheSize = 108,
+cudaDevAttrMaxAccessPolicyWindowSize = 109,
+cudaDevAttrReservedSharedMemoryPerBlock = 111,
+cudaDevAttrSparseCudaArraySupported = 112,
+cudaDevAttrHostRegisterReadOnlySupported = 113,
+cudaDevAttrTimelineSemaphoreInteropSupported = 114,
+cudaDevAttrMaxTimelineSemaphoreInteropSupported = 114,
+cudaDevAttrMemoryPoolsSupported = 115,
+cudaDevAttrGPUDirectRDMASupported = 116,
+cudaDevAttrGPUDirectRDMAFlushWritesOptions = 117,
+cudaDevAttrGPUDirectRDMAWritesOrdering = 118,
+cudaDevAttrMemoryPoolSupportedHandleTypes = 119,
+cudaDevAttrDeferredMappingCudaArraySupported = 121,
+cudaDevAttrMax
+};
+
+extern __host__  __device__ cudaError_t cudaDeviceGetAttribute ( int* value, cudaDeviceAttr attr, int  device );
+
+extern __host__ __device__ const char* cudaGetErrorName (cudaError_t error);
+extern __host__ __device__ const char* cudaGetErrorString (cudaError_t error);
+extern cudaError_t cudaSuccess;
 
 extern cudaError_t cudaMalloc( void** devPtr, size_t size );
 extern cudaError_t cudaMalloc( float** devPtr, size_t size );
@@ -493,6 +623,7 @@ enum cudaMemcpyKind {
 extern cudaError_t cudaMemcpy (void* dst, const void* src, size_t count, cudaMemcpyKind kind);
 extern cudaError_t cudaDeviceReset (void);
 extern cudaError_t cudaDeviceSynchronize (void);
+extern __host__ __device__ cudaError_t cudaGetDevice ( int* device );
 
 typedef struct cudaStream *cudaStream_t;
 template <class T> __host__ cudaError_t cudaLaunchKernel( const T* func, dim3 gridDim, dim3 blockDim, void** args, size_t sharedMem = 0, cudaStream_t stream = 0 );

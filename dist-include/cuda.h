@@ -155,6 +155,7 @@ extern __device__ int __clz(int x);
 typedef unsigned short ushort;
 typedef unsigned int uint;
 typedef long int int64_t;
+typedef unsigned long int uint64_t;
 
 /* See Table B-1 in CUDA Specification */
 /* From vector_functions.h */
@@ -605,6 +606,7 @@ cudaDevAttrMax
 
 extern __host__  __device__ cudaError_t cudaDeviceGetAttribute ( int* value, cudaDeviceAttr attr, int  device );
 
+extern __host__ __device__ cudaError_t cudaGetLastError (void); 
 extern __host__ __device__ const char* cudaGetErrorName (cudaError_t error);
 extern __host__ __device__ const char* cudaGetErrorString (cudaError_t error);
 extern cudaError_t cudaSuccess;

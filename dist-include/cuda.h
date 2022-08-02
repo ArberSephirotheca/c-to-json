@@ -9,7 +9,9 @@
 #define __host__ __attribute__((host))
 #define __shared__ __attribute__((shared))
 #define __managed__ __attribute__((managed))
-
+#define __builtin__ __attribute__((device_builtin))
+#define __forceinline__ 
+#define __launch_bounds__(x) 
 
 #ifndef _PTRDIFF_T_DEFINED
 typedef long int ptrdiff_t;
@@ -407,13 +409,13 @@ template <class T> const T& min (const T& a, const T& b) {
 }
 }
 
-extern __device__ float  max(float  a, float  b);
+extern __host__ __device__ float  max(float  a, float  b);
 extern __device__ float1 max(float1 a, float1 b);
 extern __device__ float2 max(float2 a, float2 b);
 extern __device__ float3 max(float3 a, float3 b);
 extern __device__ float4 max(float4 a, float4 b);
 
-extern __device__ float  min(float  a, float  b);
+extern __host__ __device__ float  min(float  a, float  b);
 extern __device__ float1 min(float1 a, float1 b);
 extern __device__ float2 min(float2 a, float2 b);
 extern __device__ float3 min(float3 a, float3 b);
@@ -455,13 +457,18 @@ extern __device__ float4 normalize(float4 v);
 
 #define __saturatef saturate
 
-uint3 __attribute__((device_builtin)) extern const threadIdx;
-uint3 __attribute__((device_builtin)) extern const blockIdx;
-dim3 __attribute__((device_builtin)) extern const blockDim;
-dim3 __attribute__((device_builtin)) extern const gridDim;
-int __attribute__((device_builtin)) extern const warpSize;
+uint3  extern const threadIdx;
+uint3 extern const blockIdx;
+dim3 extern const blockDim;
+dim3 extern const gridDim;
+int extern const warpSize;
 
-extern __device__ __attribute__((device_builtin)) void __syncthreads(void);
+extern __device__ void __syncthreads(void);
+extern __device__ int __syncthreads_count(int predicate);
+extern __device__ int __syncthreads_and(int predicate);
+extern __device__ int __syncthreads_or(int predicate);
+extern __device__ void __syncwarp(unsigned mask=0xffffffff);
+
 extern __device__ int atomicInc(int * address, int val);
 extern __device__ unsigned int atomicInc(unsigned int * address, int val);
 
@@ -478,13 +485,24 @@ extern __device__ int atomicExch(int * address, int val);
 extern __device__ int atomicSub(int * address, int val);
 extern __device__ int atomicAdd(int * address, int val);
 extern __device__ int atomicAdd(float * address, float val);
+extern __device__ double atomicAdd(double* address, double val);
 extern __device__ unsigned int atomicAdd(unsigned int * address, int val);
 extern __device__ long long atomicAdd(long long* address, int val);
 extern __device__ unsigned long long atomicAdd(unsigned long long* address, int val);
+extern __device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
+extern __device__ int __shfl_down_sync(unsigned mask, int var, unsigned detla, 
+                     int width=warpSize);
+extern __device__ int __ballot_sync(unsigned mask, int predicate);
 
 enum enumcudaError {};
 
 typedef enumcudaError cudaError_t;
+enum cudaFuncCache {
+cudaFuncCachePreferNone = 0,
+cudaFuncCachePreferShared = 1,
+cudaFuncCachePreferL1 = 2,
+cudaFuncCachePreferEqual = 3,
+};
 
 enum cudaDeviceAttr {
 cudaDevAttrMaxThreadsPerBlock = 1,
@@ -604,6 +622,11 @@ cudaDevAttrDeferredMappingCudaArraySupported = 121,
 cudaDevAttrMax
 };
 
+template <class T>
+extern __host__ cudaError_t cudaFuncSetCacheConfig (T* func, cudaFuncCache cacheConfig);
+
+extern __host__ cudaError_t cudaFuncSetCacheConfig (const void* func, cudaFuncCache cacheConfig);
+
 extern __host__  __device__ cudaError_t cudaDeviceGetAttribute ( int* value, cudaDeviceAttr attr, int  device );
 
 extern __host__ __device__ cudaError_t cudaGetLastError (void); 
@@ -631,4 +654,18 @@ typedef struct cudaStream *cudaStream_t;
 template <class T> __host__ cudaError_t cudaLaunchKernel( const T* func, dim3 gridDim, dim3 blockDim, void** args, size_t sharedMem = 0, cudaStream_t stream = 0 );
 __host__ int cudaConfigureCall(dim3 gridSize, dim3 blockSize, size_t sharedSize = 0,
                       cudaStream_t stream = 0);
+
+struct cudaExtent { size_t depth; size_t height; size_t width;};
+typedef struct cudaExtent cudaExtent;
+
+struct cudaPitched {size_t  pitch; void* ptr; size_t  xsize; size_t  ysize;};
+typedef struct cudaPitched cudaPitched;
+typedef cudaPitched* cudaPitchedPtr;
+extern __host__ cudaError_t cudaMemset (void* devPtr, int  value, size_t count);
+extern __host__  __device__ cudaError_t cudaMemcpy2DAsync ( void* dst, size_t dpitch, const void* src, size_t spitch, size_t width, size_t height, cudaMemcpyKind kind, cudaStream_t stream = 0 );
+extern __host__  __device__ cudaError_t cudaMemset3DAsync ( cudaPitchedPtr pitchedDevPtr, int  value, cudaExtent extent, cudaStream_t stream = 0 );
+extern __host__  __device__ cudaError_t cudaMemsetAsync ( void* devPtr, int  value, size_t count, cudaStream_t stream = 0 );
+__device__ void printf(const char*);
+__device__ void printf(const char*, int, double);
+
 #endif /* CUDA_H */

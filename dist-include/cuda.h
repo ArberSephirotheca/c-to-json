@@ -409,13 +409,13 @@ template <class T> const T& min (const T& a, const T& b) {
 }
 }
 
-extern __host__ __device__ float  max(float  a, float  b);
+extern __device__ float  max(float  a, float  b);
 extern __device__ float1 max(float1 a, float1 b);
 extern __device__ float2 max(float2 a, float2 b);
 extern __device__ float3 max(float3 a, float3 b);
 extern __device__ float4 max(float4 a, float4 b);
 
-extern __host__ __device__ float  min(float  a, float  b);
+extern __device__ float  min(float  a, float  b);
 extern __device__ float1 min(float1 a, float1 b);
 extern __device__ float2 min(float2 a, float2 b);
 extern __device__ float3 min(float3 a, float3 b);

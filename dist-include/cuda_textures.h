@@ -8,23 +8,7 @@
 #define cudaTextureType1DLayered       0xF1
 #define cudaTextureType2DLayered       0xF2
 #define cudaTextureTypeCubemapLayered  0xFC
-enum cudaTextureAddressMode
-{
-    cudaAddressModeWrap   = 0,
-    cudaAddressModeClamp  = 1,
-    cudaAddressModeMirror = 2,
-    cudaAddressModeBorder = 3
-};
-enum cudaTextureFilterMode
-{
-    cudaFilterModePoint  = 0,
-    cudaFilterModeLinear = 1
-};
-enum cudaTextureReadMode
-{
-    cudaReadModeElementType     = 0,
-    cudaReadModeNormalizedFloat = 1
-};
+
 
 typedef unsigned long long cudaTextureObject_t;
 
@@ -497,5 +481,29 @@ template <class T>
 __device__ void tex2DLayeredGrad(T *retVal, cudaTextureObject_t texObject, float x, float y, int layer, float2 dPdx, float2 dPdy);
 template <class T>
 __device__ T tex2DLayeredGrad(cudaTextureObject_t texObject, float x, float y, int layer, float2 dPdx, float2 dPdy);
+
+
+struct textureReference {
+cudaTextureAddressMode addressMode[3];
+struct cudaChannelFormatDesc channelDesc;
+int  disableTrilinearOptimization;
+cudaTextureFilterMode filterMode;
+unsigned int  maxAnisotropy;
+float  maxMipmapLevelClamp;
+float  minMipmapLevelClamp;
+cudaTextureFilterMode mipmapFilterMode;
+float  mipmapLevelBias;
+int  normalized;
+int  sRGB;
+};
+
+/* group__CUDART__TEXTURE.html */
+__host__ cudaError_t cudaBindTexture ( size_t* offset, const textureReference* texref, const void* devPtr, const cudaChannelFormatDesc* desc, size_t size = UINT_MAX );
+__host__ cudaError_t cudaBindTexture2D ( size_t* offset, const textureReference* texref, const void* devPtr, const cudaChannelFormatDesc* desc, size_t width, size_t height, size_t pitch );
+__host__ cudaError_t cudaBindTextureToArray ( const textureReference* texref, cudaArray_const_t array, const cudaChannelFormatDesc* desc );
+__host__ cudaError_t cudaBindTextureToMipmappedArray ( const textureReference* texref, cudaMipmappedArray_const_t mipmappedArray, const cudaChannelFormatDesc* desc );
+__host__ cudaError_t cudaGetTextureAlignmentOffset ( size_t* offset, const textureReference* texref );
+__host__ cudaError_t cudaGetTextureReference ( const textureReference** texref, const void* symbol );
+__host__ cudaError_t cudaUnbindTexture ( const textureReference* texref );
 
 #endif

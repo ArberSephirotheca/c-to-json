@@ -13,7 +13,7 @@
 #define __managed__ __attribute__((managed))
 #define __builtin__ __attribute__((device_builtin))
 #define __forceinline__ 
-#define __launch_bounds__(x) 
+#define __launch_bounds__(...)
 
 #ifndef _PTRDIFF_T_DEFINED
 typedef long int ptrdiff_t;
@@ -42,31 +42,77 @@ typedef short wint_t;
 
 #ifndef size_t
 typedef unsigned int size_t;
+namespace std {
+typedef unsigned int size_t;
+}
 #endif
+
+#include "stdlib.h"
+#include "stdio.h"
+#include "string.h"
+#include "cstdlib"
+#include "time.h"
 
 #ifndef int8_t
 typedef signed char int8_t;
+namespace std {
+  typedef signed char int8_t;
+}
 #endif
 
 #ifndef int16_t
 typedef signed short int16_t;
+namespace std {
+  typedef signed short int16_t;
+}
 #endif
 
 #ifndef int32_t
 typedef signed int int32_t;
+namespace std {
+typedef signed int int32_t;
+}
+#endif
+
+#ifndef int64_t
+typedef signed long int int64_t;
+namespace std {
+typedef signed long int int64_t;
+}
 #endif
 
 #ifndef uint8_t
 typedef unsigned char uint8_t;
+namespace std {
+typedef unsigned char uint8_t;
+}
 #endif
 
 #ifndef uint16_t
 typedef unsigned short uint16_t;
+namespace std {
+typedef unsigned short uint16_t;
+}
 #endif
 
 #ifndef uint32_t
 typedef unsigned int uint32_t;
+namespace std {
+  typedef unsigned int uint32_t;
+}
 #endif
+
+#ifndef uint64_t
+typedef long unsigned int uint64_t;
+namespace std {
+typedef long unsigned int uint64_t;
+}
+#endif
+
+namespace std {
+template< class T >
+struct make_unsigned;
+}
 
 extern __device__ void __requires(bool);
 extern __device__ bool __is_pow2(int);
@@ -108,16 +154,30 @@ extern void __skip_start();
 extern void __skip_end();
 
 /* C-1 */
-extern __device__ double log(double x);
-extern __device__ double sqrt(double x);
+__host__ __device__ double log(double x);
+__host__ __device__ double sqrt(double x);
 extern __device__ double rsqrt(double x);
 extern __device__ float tanhf(float x);
 
 #define frexp(x, y) __NOP
-
+__device__ float fmaf ( float  x, float  y, float  z );
+__device__ double asin ( double x );
+__device__ float __fmul_rn ( float  x, float  y );
+__host__ __device__ double tanh ( double  x );
+__device__ float __sinf ( float  x );
+__device__ float __cosf ( float  x );
+__device__ unsigned int __umulhi ( unsigned int  x, unsigned int  y );
+__device__ float erff ( float  x );
+__device__ double atan2 ( double  y, double  x );
+__device__ void sincos ( double  x, double* sptr, double* cptr );
 extern __device__ float length(float v);
-extern __device__ void __sincosf( float  x, float* sptr, float* cptr );
-extern __device__ double pow(double x, double y);
+__device__ float atan2f ( float  y, float  x );
+__device__ float powf ( float  x, float  y );
+__device__ double acos ( double  x );
+__device__ float __fsqrt_rn ( float  x );
+__host__ __device__ void __sincosf( float  x, float* sptr, float* cptr );
+__host__ __device__ void sincosf( float  x, float* sptr, float* cptr );
+__host__ __device__ double pow(double x, double y);
 extern __device__ float rsqrtf(float x);
 extern __device__ float sqrtf(float x);
 extern __device__ float exp(float x);
@@ -129,15 +189,16 @@ extern __device__ float __logf(float x);
 extern __device__ float log2f(float x);
 extern __device__ float log10f(float x);
 extern __device__ float log1pf(float x);
-extern __device__ float fabsf(float x);
+__device__ float fabsf(float x);
 extern __device__ int __ffs(int x);
 extern __device__ float abs(float x);
 extern __device__ float sinf(float x);
 extern __device__ float cosf(float x);
 extern __device__ float tanf(float x);
 extern __device__ double sin(double x);
-extern __device__ double cos(double x);
+__host__ __device__ double cos(double x);
 extern __device__ double tan(double x);
+__host__ __device__ double ceil ( double  x );
 
 extern __device__ float atanf(float x);
 
@@ -417,6 +478,7 @@ extern __device__ float2 max(float2 a, float2 b);
 extern __device__ float3 max(float3 a, float3 b);
 extern __device__ float4 max(float4 a, float4 b);
 
+__host__ __device__ int min(int a, int b);
 extern __device__ float  min(float  a, float  b);
 extern __device__ float1 min(float1 a, float1 b);
 extern __device__ float2 min(float2 a, float2 b);
@@ -440,11 +502,12 @@ extern __device__ float fminf ( float  x, float  y );
 extern __device__ float3 fminf ( float3  x, float3  y );
 extern __device__ float fmaxf ( float  x, float  y );
 extern __device__ float3 fmaxf ( float3  x, float3  y );
+__device__ __host__ double fmax ( double , double );
 
-extern __device__ float fabs(float v);
-extern __device__ float2 fabs(float2 v);
-extern __device__ float3 fabs(float3 v);
-extern __device__ float4 fabs(float4 v);
+__host__ __device__ float fabs(float v);
+__host__ __device__ float2 fabs(float2 v);
+__host__ __device__ float3 fabs(float3 v);
+__host__ __device__ float4 fabs(float4 v);
 
 extern __device__ float  saturate(float x);
 extern __device__ float1 saturate(float1 x);
@@ -470,6 +533,9 @@ extern __device__ int __syncthreads_count(int predicate);
 extern __device__ int __syncthreads_and(int predicate);
 extern __device__ int __syncthreads_or(int predicate);
 extern __device__ void __syncwarp(unsigned mask=0xffffffff);
+__device__ void __threadfence();
+__device__ void __threadfence_system();
+__device__ void __threadfence_block();
 
 extern __device__ int atomicInc(int * address, int val);
 extern __device__ unsigned int atomicInc(unsigned int * address, int val);
@@ -484,6 +550,7 @@ extern __device__ int atomicXor(int * address, int val);
 extern __device__ int atomicMin(int * address, int val);
 extern __device__ int atomicMax(int * address, int val);
 extern __device__ int atomicExch(int * address, int val);
+__device__ float atomicExch(float * address, float val);
 extern __device__ int atomicSub(int * address, int val);
 extern __device__ int atomicAdd(int * address, int val);
 extern __device__ int atomicAdd(float * address, float val);
@@ -494,7 +561,10 @@ extern __device__ unsigned long long atomicAdd(unsigned long long* address, int 
 extern __device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
 extern __device__ int __shfl_down_sync(unsigned mask, int var, unsigned detla, 
                      int width=warpSize);
-extern __device__ int __ballot_sync(unsigned mask, int predicate);
+__device__ int __all_sync(unsigned mask, int predicate);
+__device__ int __any_sync(unsigned mask, int predicate);
+__device__ unsigned __ballot_sync(unsigned mask, int predicate);
+__device__ unsigned __activemask();
 
 enum enumcudaError {};
 
@@ -771,7 +841,88 @@ __host__ __device__ cudaError_t cudaStreamWaitEvent ( cudaStream_t stream, cudaE
 __host__ cudaError_t cudaThreadExchangeStreamCaptureMode ( cudaStreamCaptureMode ** mode );
 
 struct cudaLaunchAttribute {};
-struct cudaDeviceProp{};
+struct cudaDeviceProp{
+int  ECCEnabled;
+int  accessPolicyMaxWindowSize;
+int  asyncEngineCount;
+int  canMapHostMemory;
+int  canUseHostPointerForRegisteredMem;
+int  clockRate;
+int  computeMode;
+int  computePreemptionSupported;
+int  concurrentKernels;
+int  concurrentManagedAccess;
+int  cooperativeLaunch;
+int  cooperativeMultiDeviceLaunch;
+int  deviceOverlap;
+int  directManagedMemAccessFromHost;
+int  globalL1CacheSupported;
+int  hostNativeAtomicSupported;
+int  integrated;
+int  isMultiGpuBoard;
+int  kernelExecTimeoutEnabled;
+int  l2CacheSize;
+int  localL1CacheSupported;
+char  luid[8];
+unsigned int  luidDeviceNodeMask;
+int  major;
+int  managedMemory;
+int  maxBlocksPerMultiProcessor;
+int  maxGridSize[3];
+int  maxSurface1D;
+int  maxSurface1DLayered[2];
+int  maxSurface2D[2];
+int  maxSurface2DLayered[3];
+int  maxSurface3D[3];
+int  maxSurfaceCubemap;
+int  maxSurfaceCubemapLayered[2];
+int  maxTexture1D;
+int  maxTexture1DLayered[2];
+int  maxTexture1DLinear;
+int  maxTexture1DMipmap;
+int  maxTexture2D[2];
+int  maxTexture2DGather[2];
+int  maxTexture2DLayered[3];
+int  maxTexture2DLinear[3];
+int  maxTexture2DMipmap[2];
+int  maxTexture3D[3];
+int  maxTexture3DAlt[3];
+int  maxTextureCubemap;
+int  maxTextureCubemapLayered[2];
+int  maxThreadsDim[3];
+int  maxThreadsPerBlock;
+int  maxThreadsPerMultiProcessor;
+size_t  memPitch;
+int  memoryBusWidth;
+int  memoryClockRate;
+int  minor;
+int  multiGpuBoardGroupID;
+int  multiProcessorCount;
+char  name[256];
+int  pageableMemoryAccess;
+int  pageableMemoryAccessUsesHostPageTables;
+int  pciBusID;
+int  pciDeviceID;
+int  pciDomainID;
+int  persistingL2CacheMaxSize;
+int  regsPerBlock;
+int  regsPerMultiprocessor;
+size_t  reservedSharedMemPerBlock;
+size_t  sharedMemPerBlock;
+size_t  sharedMemPerBlockOptin;
+size_t  sharedMemPerMultiprocessor;
+int  singleToDoublePrecisionPerfRatio;
+int  streamPrioritiesSupported;
+size_t  surfaceAlignment;
+int  tccDriver;
+size_t  textureAlignment;
+size_t  texturePitchAlignment;
+size_t  totalConstMem;
+size_t  totalGlobalMem;
+int  unifiedAddressing;
+int  warpSize;
+};
+
 struct cudaMemPool_t{};
 
 enum cudaFlushGPUDirectRDMAWritesTarget {
@@ -900,6 +1051,8 @@ typedef cudaPitched* cudaPitchedPtr;
 extern __host__ cudaError_t cudaMemset (void* devPtr, int  value, size_t count);
 __device__ void printf(const char*);
 __device__ void printf(const char*, int, double);
+__device__ void printf(const char*, int, int);
+__device__ void printf(const char*, int);
 
 struct cudaArray{};
 typedef cudaArray * cudaArray_t;
@@ -984,19 +1137,19 @@ __host__ cudaError_t cudaFreeMipmappedArray ( cudaMipmappedArray_t mipmappedArra
 __host__ cudaError_t cudaGetMipmappedArrayLevel ( cudaArray_t* levelArray, cudaMipmappedArray_const_t mipmappedArray, unsigned int level );
 __host__ cudaError_t cudaGetSymbolAddress ( void** devPtr, const void* symbol );
 __host__ cudaError_t cudaGetSymbolSize ( size_t* size, const void* symbol );
-__host__ cudaError_t cudaHostAlloc ( void** pHost, size_t size, unsigned int flags );
-__host__ cudaError_t cudaHostGetDevicePointer ( void** pDevice, void* pHost, unsigned int flags );
+__host__ cudaError_t cudaHostAlloc ( void* pHost, size_t size, unsigned int flags );
+__host__ cudaError_t cudaHostGetDevicePointer ( void* pDevice, void* pHost, unsigned int flags );
 __host__ cudaError_t cudaHostGetFlags ( unsigned int* pFlags, void* pHost );
 __host__ cudaError_t cudaHostRegister ( void* ptr, size_t size, unsigned int flags );
 __host__ cudaError_t cudaHostUnregister ( void* ptr );
-__host__ __device__ cudaError_t cudaMalloc ( void** devPtr, size_t size );
+__host__ __device__ cudaError_t cudaMalloc ( void* devPtr, size_t size );
 __host__ cudaError_t cudaMalloc3D ( cudaPitchedPtr* pitchedDevPtr, cudaExtent extent );
 __host__ cudaError_t cudaMalloc3DArray ( cudaArray_t* array, const cudaChannelFormatDesc* desc, cudaExtent extent, unsigned int flags = 0 );
 __host__ cudaError_t cudaMallocArray ( cudaArray_t* array, const cudaChannelFormatDesc* desc, size_t width, size_t height = 0, unsigned int flags = 0 );
-__host__ cudaError_t cudaMallocHost ( void** ptr, size_t size );
-__host__ cudaError_t cudaMallocManaged ( void** devPtr, size_t size, unsigned int flags = cudaMemAttachGlobal );
+__host__ cudaError_t cudaMallocHost ( void* ptr, size_t size );
+__host__ cudaError_t cudaMallocManaged ( void* devPtr, size_t size, unsigned int flags = cudaMemAttachGlobal );
 __host__ cudaError_t cudaMallocMipmappedArray ( cudaMipmappedArray_t* mipmappedArray, const cudaChannelFormatDesc* desc, cudaExtent extent, unsigned int numLevels, unsigned int flags = 0 );
-__host__ cudaError_t cudaMallocPitch ( void** devPtr, size_t* pitch, size_t width, size_t height );
+__host__ cudaError_t cudaMallocPitch ( void* devPtr, size_t* pitch, size_t width, size_t height );
 __host__ cudaError_t cudaMemAdvise ( const void* devPtr, size_t count, cudaMemoryAdvise advice, int device );
 __host__ cudaError_t cudaMemGetInfo ( size_t* free, size_t* total );
 __host__ cudaError_t cudaMemPrefetchAsync ( const void* devPtr, size_t count, int dstDevice, cudaStream_t stream = 0 );

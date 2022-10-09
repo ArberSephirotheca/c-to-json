@@ -1,0 +1,27 @@
+#pragma once
+
+__device__ __host__ void* malloc( size_t size );
+__device__ __host__ void free( void* ptr );
+void exit( int exit_code );
+#define EXIT_SUCCESS 0
+#define EXIT_FAILURE 255
+int rand();
+#define RAND_MAX 32767
+double atof(const char *nptr);
+int atoi(const char *nptr);
+long atol(const char *nptr);
+long long atoll(const char *nptr);
+int abs( int n );
+long labs( long n );
+long long llabs( long long n );
+
+void srand(unsigned int seed);
+double drand48(void);
+double erand48(unsigned short xsubi[3]);
+long int lrand48(void);
+long int nrand48(unsigned short xsubi[3]);
+long int mrand48(void);
+long int jrand48(unsigned short xsubi[3]);
+void srand48(long int seedval);
+unsigned short *seed48(unsigned short seed16v[3]);
+void lcong48(unsigned short param[7]);

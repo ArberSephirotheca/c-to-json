@@ -1,12 +1,61 @@
+#pragma once
+
 namespace std {
-class ostream {
-    public:
-    ostream& operator<< (short);
-    ostream& operator<< (const char*);
+
+struct ostream {
+    __device__ __host__ ostream& operator<< (short);
+    __device__ __host__ ostream& operator<< (const char*);
+    __device__ __host__ ostream& operator<< (std::ostream &(std::ostream &));
 };
 
-class wostream {
+
+struct istream {
 };
+
+struct ios_base {
+    typedef int openmode;
+    static constexpr openmode app = 0x0;
+    static constexpr openmode binary = 0x1;
+    static constexpr openmode in = 0x2;
+    static constexpr openmode out = 0x3;
+    static constexpr openmode trunc = 0x4;
+    static constexpr openmode ate = 0x5;
+};
+
+struct ifstream {
+    ifstream();
+    void open( const char *filename,
+           ios_base::openmode mode = ios_base::in );
+    ifstream(const char *, ios_base::openmode);
+    ifstream& operator>>(const char*);
+    ifstream& operator>>(int&);
+    ifstream& operator>>(double&);
+    explicit operator bool() const;
+    bool is_open();
+    bool is_open() const;
+    void close();
+    bool eof() const;
+};
+
+struct ofstream {
+    void open( const char *filename,
+           ios_base::openmode mode = ios_base::in );
+    bool is_open();
+    bool is_open() const;
+    void close();
+    bool eof() const;
+    ofstream& operator<<(const char*);
+    ofstream& operator<<(double&);
+    ofstream& operator<<(std::ostream &(std::ostream &));
+    ofstream& operator<<(int&);
+};
+
+struct wostream {
+};
+
+ostream& endl (ostream& os);
 extern ostream cout;
 extern wostream wcout;
+
+
 }

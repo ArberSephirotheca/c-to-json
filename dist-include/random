@@ -1,0 +1,26 @@
+#pragma once
+namespace std {
+struct mt19937 {
+  mt19937(int);
+};
+
+template< class RealType = double >
+struct uniform_real_distribution {
+  typedef RealType result_type;
+  struct param_type;
+  explicit uniform_real_distribution(
+      result_type a = 0.0, result_type b = 1.0);
+   explicit uniform_real_distribution(const param_type& parm);
+   void reset();
+   template <class URNG>
+      result_type operator()(URNG& gen);
+   template <class URNG>
+      result_type operator()(URNG& gen, const param_type& parm);
+   result_type a() const;
+   result_type b() const;
+   param_type param() const;
+   void param(const param_type& parm);
+   result_type min() const;
+   result_type max() const;
+};
+}

@@ -1,0 +1,17 @@
+#pragma once
+#include "iostream"
+namespace std {
+  struct string {
+    string(const char*);
+    string(const string&);
+    size_t length() const;
+    string operator+ (const string&) const;
+    string& operator= (const string&);
+    char operator[]( size_t pos ) const;
+    char& operator[]( size_t pos );
+  };
+  string operator+ (string, string);
+  string operator+ (const char*, const string &);
+  string operator+ (const string &, const char*);
+  istream& getline(std::istream& is, std::string& s, char delim = '\n');
+}

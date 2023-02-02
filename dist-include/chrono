@@ -1,1 +1,54 @@
 #pragma once
+namespace std {
+  typedef long long intmax_t;
+  typedef unsigned long long uintmax_t;
+
+  template <intmax_t N, intmax_t D = 1> struct ratio {
+   static const intmax_t num = N;
+   static const intmax_t den = D;
+   typedef ratio<num, den> type;
+  };
+  typedef ratio<1, 1000> milli;
+  typedef ratio<1, 1000000000> nano;
+namespace chrono {
+//   template <class Clock, class Duration = typename Clock::duration>
+//   class time_point {};
+
+  template<
+    class Rep,
+    class Period = std::ratio<1>
+  > struct duration {
+    Rep count() const;
+  } ;
+
+  struct high_resolution_clock {
+    typedef duration<long long, nano> duration;
+    typedef long long rep;
+    typedef std::ratio<1, 1000000000> period;
+    static high_resolution_clock now() noexcept;
+    duration time_since_epoch() const;
+  };
+
+  typedef duration<long long, milli> milliseconds;
+
+  struct system_clock {
+    typedef duration<double> double_duration;
+    typedef duration<long long, std::ratio<1, 10000000>> duration;
+    typedef long long rep;
+    typedef std::ratio<1, 10000000> period;
+    system_clock(const double_duration&);
+    system_clock& operator=(const system_clock&);
+    operator double_duration();
+    static system_clock now() noexcept;
+  };
+
+  high_resolution_clock operator-(high_resolution_clock, high_resolution_clock);
+  system_clock operator-(system_clock, system_clock);
+// template<typename ToUnit, typename Rep, typename Period>
+// constexpr ToUnit duration_cast(duration<Rep, Period>& right);
+
+template<typename ToUnit, typename Rep>
+ToUnit duration_cast(Rep right);
+
+}
+}

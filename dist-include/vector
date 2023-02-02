@@ -1,7 +1,10 @@
+#pragma once
+
 namespace std {
 template <class T> struct vector{
   vector(size_t n);
   T operator[]( size_t pos ) const;
   T& operator[]( size_t pos );
+  T* data() noexcept;
 };
 }

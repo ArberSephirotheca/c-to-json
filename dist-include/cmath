@@ -1,0 +1,4 @@
+#pragma once
+namespace std {
+float pow ( float base, float exp );
+}

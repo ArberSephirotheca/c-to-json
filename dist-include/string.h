@@ -11,3 +11,4 @@ char *strstr(const char *haystack, const char *needle);
 size_t strlen(const char *s);
 char *strtok(char * str, const char * delim);
 char *strtok_r(char * str, const char * delim, char ** saveptr);
+void *memcpy(void * dest, const void * src, size_t n);

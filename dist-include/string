@@ -14,4 +14,5 @@ namespace std {
   string operator+ (const char*, const string &);
   string operator+ (const string &, const char*);
   istream& getline(std::istream& is, std::string& s, char delim = '\n');
+  int stoi (const string&  str, size_t* idx = 0, int base = 10);
 }

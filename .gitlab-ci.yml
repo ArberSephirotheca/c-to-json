@@ -17,5 +17,4 @@ bundle:
     branch: $CI_COMMIT_BRANCH
   only:
     # Build tarball bundles of Faial for the following branches:
-    - master
-    - cav21
+    - main

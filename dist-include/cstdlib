@@ -1,5 +1,10 @@
 #pragma once
 namespace std {
+template<typename T>
+constexpr T&& forward(T & arg) noexcept
+{
+  return static_cast<T&&>(arg);
+}
 int       abs( int n );
 long      abs( long n );
 long long abs( long long n );

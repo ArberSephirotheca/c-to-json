@@ -1,7 +1,7 @@
 #ifndef CUDA_H
 
 #define CUDA_H
-
+#define CUDART_VERSION 11000
 #define UINT_MAX 4294967295
 
 /* ------- */
@@ -52,6 +52,8 @@ typedef unsigned int size_t;
 #include "string.h"
 #include "cstdlib"
 #include "time.h"
+#include "cmath"
+#include "iostream"
 
 #ifndef int8_t
 typedef signed char int8_t;
@@ -114,8 +116,8 @@ template< class T >
 struct make_unsigned;
 }
 
-extern __device__ void __requires(bool);
-extern __device__ bool __is_pow2(int);
+__host__ __device__ void __requires(bool);
+__device__ bool __is_pow2(int);
 /* ------- */
 
 #define CUDART_PI_F             3.141592654f
@@ -158,7 +160,8 @@ __host__ __device__ double log(double x);
 __host__ __device__ double sqrt(double x);
 extern __device__ double rsqrt(double x);
 extern __device__ float tanhf(float x);
-
+__device__ double __longlong_as_double ( long long int x );
+__device__ long long int __double_as_longlong ( double  x );
 #define frexp(x, y) __NOP
 __device__ float fmaf ( float  x, float  y, float  z );
 __device__ double asin ( double x );
@@ -180,7 +183,7 @@ __host__ __device__ void sincosf( float  x, float* sptr, float* cptr );
 __host__ __device__ double pow(double x, double y);
 extern __device__ float rsqrtf(float x);
 extern __device__ float sqrtf(float x);
-extern __device__ float exp(float x);
+__host__ __device__ float exp(float x);
 extern __device__ float expf(float x);
 extern __device__ float __expf(float x);
 extern __device__ float exp2f(float x);
@@ -433,7 +436,7 @@ inline __device__ void operator*=(float4 &a, float4 b) {
 struct dim3 {
   unsigned int x, y, z;
   __host__ __device__ dim3(
-    unsigned int x,
+    unsigned int x = 1,
     unsigned int y = 1,
     unsigned int z = 1
   ) : x(x), y(y), z(z) {}
@@ -543,21 +546,48 @@ extern __device__ unsigned int atomicInc(unsigned int * address, int val);
 extern __device__ int atomicDec(int * address, int val);
 extern __device__ unsigned int atomicDec(unsigned int * address, int val);
 
-extern __device__ int atomicCAS(int * address, int val, int val2);
+extern __device__ int atomicAdd(int * address, int val);
+extern __device__ unsigned int atomicAdd(unsigned int * address, int val);
+extern __device__ long long atomicAdd(long long* address, int val);
+extern __device__ unsigned long long atomicAdd(unsigned long long* address, int val);
+extern __device__ float atomicAdd(float * address, float val);
+extern __device__ double atomicAdd(double* address, double val);
+
+extern __device__ int atomicAdd_block(int * address, int val);
+extern __device__ unsigned int atomicAdd_block(unsigned int * address, int val);
+extern __device__ long long atomicAdd_block(long long* address, int val);
+extern __device__ unsigned long long atomicAdd_block(unsigned long long* address, int val);
+extern __device__ float atomicAdd_block(float * address, float val);
+extern __device__ double atomicAdd_block(double* address, double val);
+
+extern __device__ int atomicAdd_system(int * address, int val);
+extern __device__ unsigned int atomicAdd_system(unsigned int * address, int val);
+extern __device__ long long atomicAdd_system(long long* address, int val);
+extern __device__ unsigned long long atomicAdd_system(unsigned long long* address, int val);
+extern __device__ float atomicAdd_system(float * address, float val);
+extern __device__ double atomicAdd_system(double* address, double val);
+
+__device__ int atomicCAS(unsigned long long * address, unsigned long long val, unsigned long long val2);
+__device__ int atomicCAS(long long * address, long long val, long long val2);
+__device__ int atomicCAS(long int * address, long int val, long int val2);
+__device__ int atomicCAS(int * address, int val, int val2);
+
 extern __device__ int atomicAnd(int * address, int val);
 extern __device__ int atomicOr(int * address, int val);
 extern __device__ int atomicXor(int * address, int val);
 extern __device__ int atomicMin(int * address, int val);
 extern __device__ int atomicMax(int * address, int val);
 extern __device__ int atomicExch(int * address, int val);
+
 __device__ float atomicExch(float * address, float val);
-extern __device__ int atomicSub(int * address, int val);
-extern __device__ int atomicAdd(int * address, int val);
-extern __device__ int atomicAdd(float * address, float val);
-extern __device__ double atomicAdd(double* address, double val);
-extern __device__ unsigned int atomicAdd(unsigned int * address, int val);
-extern __device__ long long atomicAdd(long long* address, int val);
-extern __device__ unsigned long long atomicAdd(unsigned long long* address, int val);
+__device__ double atomicExch(double * address, double val);
+__device__ int atomicExch(int * address, int val);
+__device__ float atomicExch_block(float * address, float val);
+__device__ double atomicExch_block(double * address, double val);
+__device__ int atomicExch_block(int * address, int val);
+
+__device__ int atomicSub(int * address, int val);
+
 extern __device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
 extern __device__ int __shfl_down_sync(unsigned mask, int var, unsigned detla, 
                      int width=warpSize);
@@ -566,9 +596,136 @@ __device__ int __any_sync(unsigned mask, int predicate);
 __device__ unsigned __ballot_sync(unsigned mask, int predicate);
 __device__ unsigned __activemask();
 
-enum enumcudaError {};
+enum cudaError {
+cudaSuccess = 0,
+cudaErrorInvalidValue = 1,
+cudaErrorMemoryAllocation = 2,
+cudaErrorInitializationError = 3,
+cudaErrorCudartUnloading = 4,
+cudaErrorProfilerDisabled = 5,
+cudaErrorProfilerNotInitialized = 6,
+cudaErrorProfilerAlreadyStarted = 7,
+cudaErrorProfilerAlreadyStopped = 8,
+cudaErrorInvalidConfiguration = 9,
+cudaErrorInvalidPitchValue = 12,
+cudaErrorInvalidSymbol = 13,
+cudaErrorInvalidHostPointer = 16,
+cudaErrorInvalidDevicePointer = 17,
+cudaErrorInvalidTexture = 18,
+cudaErrorInvalidTextureBinding = 19,
+cudaErrorInvalidChannelDescriptor = 20,
+cudaErrorInvalidMemcpyDirection = 21,
+cudaErrorAddressOfConstant = 22,
+cudaErrorTextureFetchFailed = 23,
+cudaErrorTextureNotBound = 24,
+cudaErrorSynchronizationError = 25,
+cudaErrorInvalidFilterSetting = 26,
+cudaErrorInvalidNormSetting = 27,
+cudaErrorMixedDeviceExecution = 28,
+cudaErrorNotYetImplemented = 31,
+cudaErrorMemoryValueTooLarge = 32,
+cudaErrorStubLibrary = 34,
+cudaErrorInsufficientDriver = 35,
+cudaErrorCallRequiresNewerDriver = 36,
+cudaErrorInvalidSurface = 37,
+cudaErrorDuplicateVariableName = 43,
+cudaErrorDuplicateTextureName = 44,
+cudaErrorDuplicateSurfaceName = 45,
+cudaErrorDevicesUnavailable = 46,
+cudaErrorIncompatibleDriverContext = 49,
+cudaErrorMissingConfiguration = 52,
+cudaErrorPriorLaunchFailure = 53,
+cudaErrorLaunchMaxDepthExceeded = 65,
+cudaErrorLaunchFileScopedTex = 66,
+cudaErrorLaunchFileScopedSurf = 67,
+cudaErrorSyncDepthExceeded = 68,
+cudaErrorLaunchPendingCountExceeded = 69,
+cudaErrorInvalidDeviceFunction = 98,
+cudaErrorNoDevice = 100,
+cudaErrorInvalidDevice = 101,
+cudaErrorDeviceNotLicensed = 102,
+cudaErrorSoftwareValidityNotEstablished = 103,
+cudaErrorStartupFailure = 127,
+cudaErrorInvalidKernelImage = 200,
+cudaErrorDeviceUninitialized = 201,
+cudaErrorMapBufferObjectFailed = 205,
+cudaErrorUnmapBufferObjectFailed = 206,
+cudaErrorArrayIsMapped = 207,
+cudaErrorAlreadyMapped = 208,
+cudaErrorNoKernelImageForDevice = 209,
+cudaErrorAlreadyAcquired = 210,
+cudaErrorNotMapped = 211,
+cudaErrorNotMappedAsArray = 212,
+cudaErrorNotMappedAsPointer = 213,
+cudaErrorECCUncorrectable = 214,
+cudaErrorUnsupportedLimit = 215,
+cudaErrorDeviceAlreadyInUse = 216,
+cudaErrorPeerAccessUnsupported = 217,
+cudaErrorInvalidPtx = 218,
+cudaErrorInvalidGraphicsContext = 219,
+cudaErrorNvlinkUncorrectable = 220,
+cudaErrorJitCompilerNotFound = 221,
+cudaErrorUnsupportedPtxVersion = 222,
+cudaErrorJitCompilationDisabled = 223,
+cudaErrorUnsupportedExecAffinity = 224,
+cudaErrorInvalidSource = 300,
+cudaErrorFileNotFound = 301,
+cudaErrorSharedObjectSymbolNotFound = 302,
+cudaErrorSharedObjectInitFailed = 303,
+cudaErrorOperatingSystem = 304,
+cudaErrorInvalidResourceHandle = 400,
+cudaErrorIllegalState = 401,
+cudaErrorSymbolNotFound = 500,
+cudaErrorNotReady = 600,
+cudaErrorIllegalAddress = 700,
+cudaErrorLaunchOutOfResources = 701,
+cudaErrorLaunchTimeout = 702,
+cudaErrorLaunchIncompatibleTexturing = 703,
+cudaErrorPeerAccessAlreadyEnabled = 704,
+cudaErrorPeerAccessNotEnabled = 705,
+cudaErrorSetOnActiveProcess = 708,
+cudaErrorContextIsDestroyed = 709,
+cudaErrorAssert = 710,
+cudaErrorTooManyPeers = 711,
+cudaErrorHostMemoryAlreadyRegistered = 712,
+cudaErrorHostMemoryNotRegistered = 713,
+cudaErrorHardwareStackError = 714,
+cudaErrorIllegalInstruction = 715,
+cudaErrorMisalignedAddress = 716,
+cudaErrorInvalidAddressSpace = 717,
+cudaErrorInvalidPc = 718,
+cudaErrorLaunchFailure = 719,
+cudaErrorCooperativeLaunchTooLarge = 720,
+cudaErrorNotPermitted = 800,
+cudaErrorNotSupported = 801,
+cudaErrorSystemNotReady = 802,
+cudaErrorSystemDriverMismatch = 803,
+cudaErrorCompatNotSupportedOnDevice = 804,
+cudaErrorMpsConnectionFailed = 805,
+cudaErrorMpsRpcFailure = 806,
+cudaErrorMpsServerNotReady = 807,
+cudaErrorMpsMaxClientsReached = 808,
+cudaErrorMpsMaxConnectionsReached = 809,
+cudaErrorMpsClientTerminated = 810,
+cudaErrorStreamCaptureUnsupported = 900,
+cudaErrorStreamCaptureInvalidated = 901,
+cudaErrorStreamCaptureMerge = 902,
+cudaErrorStreamCaptureUnmatched = 903,
+cudaErrorStreamCaptureUnjoined = 904,
+cudaErrorStreamCaptureIsolation = 905,
+cudaErrorStreamCaptureImplicit = 906,
+cudaErrorCapturedEvent = 907,
+cudaErrorStreamCaptureWrongThread = 908,
+cudaErrorTimeout = 909,
+cudaErrorGraphExecUpdateFailure = 910,
+cudaErrorExternalDevice = 911,
+cudaErrorInvalidClusterSize = 912,
+cudaErrorUnknown = 999,
+cudaErrorApiFailureBase = 10000,
+};
 
-typedef enumcudaError cudaError_t;
+typedef cudaError cudaError_t;
+
 enum cudaFuncCache {
 cudaFuncCachePreferNone = 0,
 cudaFuncCachePreferShared = 1,
@@ -1024,7 +1181,6 @@ extern __host__  __device__ cudaError_t cudaDeviceGetAttribute ( int* value, cud
 extern __host__ __device__ cudaError_t cudaGetLastError (void); 
 extern __host__ __device__ const char* cudaGetErrorName (cudaError_t error);
 extern __host__ __device__ const char* cudaGetErrorString (cudaError_t error);
-extern cudaError_t cudaSuccess;
 
 extern __host__ __device__ cudaError_t cudaFree ( void* devPtr );
 enum cudaMemcpyKind {
@@ -1050,6 +1206,9 @@ struct cudaPitched {size_t  pitch; void* ptr; size_t  xsize; size_t  ysize;};
 typedef cudaPitched* cudaPitchedPtr;
 extern __host__ cudaError_t cudaMemset (void* devPtr, int  value, size_t count);
 __device__ void printf(const char*);
+__device__ void printf(const char*, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
+__device__ void printf(const char*, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
+__device__ void printf(const char*, int, int, int, int, int, int, int, int, int, int, int, int, int);
 __device__ void printf(const char*, int, double);
 __device__ void printf(const char*, int, int);
 __device__ void printf(const char*, int);
@@ -1686,5 +1845,11 @@ typedef unsigned long long cudaSurfaceObject_t;
 __host__ cudaError_t cudaCreateSurfaceObject ( cudaSurfaceObject_t* pSurfObject, const cudaResourceDesc* pResDesc );
 __host__ cudaError_t cudaDestroySurfaceObject ( cudaSurfaceObject_t surfObject );
 __host__ cudaError_t cudaGetSurfaceObjectResourceDesc ( cudaResourceDesc* pResDesc, cudaSurfaceObject_t surfObject );
+
+/* group__CUDART__ERROR.html */
+__host__ __device__ const char* cudaGetErrorName ( cudaError_t error );
+__host__ __device__ const char* cudaGetErrorString ( cudaError_t error );
+__host__ __device__ cudaError_t cudaGetLastError ( void );
+__host__ __device__ cudaError_t cudaPeekAtLastError ( void );
 
 #endif /* CUDA_H */

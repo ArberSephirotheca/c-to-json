@@ -1,2 +1,1 @@
-__device__ __host__ extern int printf ( const char * format, ... );
-[[noreturn]] void exit (int status);
+#pragma once

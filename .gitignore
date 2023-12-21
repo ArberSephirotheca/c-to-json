@@ -2,5 +2,3 @@
 /c-to-json
 /dist
 /*.tar.gz
-/Makefile
-/CMakeCache.txt

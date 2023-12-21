@@ -5,8 +5,8 @@ ARG DEBIAN_FRONTEND="noninteractive"
 ENV TZ="America/New_York"
 RUN apt-get update && \
     apt-get install -y \
-      llvm-dev \
-      libclang-dev \
+      llvm-15-dev \
+      libclang-15-dev \
       build-essential \
       zlib1g-dev \
       m4 \
@@ -17,4 +17,5 @@ RUN apt-get update && \
       upx-ucl \
       python3 && \
     apt-get clean && \
+    update-alternatives --install /usr/bin/llvm-config llvm-config /usr/bin/llvm-config-15 200 && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

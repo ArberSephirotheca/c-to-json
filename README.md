@@ -7,12 +7,12 @@ This tool serializes the AST of a C file as a JSON object.
 
 # Build from source (Ubuntu 22.04)
 
-**Requires LLVM 14.0 or higher**
+**Requires LLVM 15.0 or higher**
 
 ```bash
 $ apt-get install -y \
-      llvm-dev \
-      libclang-dev \
+      llvm-15-dev \
+      libclang-15-dev \
       build-essential \
       zlib1g-dev \
       m4 \

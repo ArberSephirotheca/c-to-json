@@ -154,6 +154,9 @@ __device__ bool __is_pow2(int);
 
 extern void __skip_start();
 extern void __skip_end();
+#ifndef assert
+__host__ __device__ void assert(int x);
+#endif
 
 /* C-1 */
 __host__ __device__ double log(double x);
@@ -525,11 +528,11 @@ extern __device__ float4 normalize(float4 v);
 
 #define __saturatef saturate
 
-uint3  extern const threadIdx;
-uint3 extern const blockIdx;
-dim3 extern const blockDim;
-dim3 extern const gridDim;
-int extern const warpSize;
+__device__ uint3  extern const threadIdx;
+__device__ uint3 extern const blockIdx;
+__device__ dim3 extern const blockDim;
+__device__ dim3 extern const gridDim;
+__device__ int extern const warpSize;
 
 extern __device__ void __syncthreads(void);
 extern __device__ int __syncthreads_count(int predicate);

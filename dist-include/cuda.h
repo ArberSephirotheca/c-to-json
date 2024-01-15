@@ -478,7 +478,7 @@ template <class T> const T& min (const T& a, const T& b) {
 }
 }
 
-extern __device__ float  max(float  a, float  b);
+extern __device__ __host__ float  max(float  a, float  b);
 extern __device__ float1 max(float1 a, float1 b);
 extern __device__ float2 max(float2 a, float2 b);
 extern __device__ float3 max(float3 a, float3 b);

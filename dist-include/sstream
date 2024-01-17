@@ -1,0 +1,6 @@
+namespace std{
+  struct stringstream {
+    stringstream str() const;
+    std::ostream& operator<<(const char*) const;
+  };
+}

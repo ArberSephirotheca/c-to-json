@@ -1,0 +1,4 @@
+namespace std {
+  template<class InputIt, class OutputIt, class UnaryOperation>
+  OutputIt transform(InputIt first, InputIt last, OutputIt d_first, UnaryOperation unary_op);
+}

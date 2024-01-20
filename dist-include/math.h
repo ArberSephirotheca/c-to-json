@@ -1,0 +1,4 @@
+__host__ __device__ float sinf(float);
+__host__ __device__ float cosf(float);
+__host__ __device__ double tan(double);
+__host__ __device__ float rintf(float x);

@@ -1,3 +1,5 @@
+#ifndef __CUDA_COOPERATIVE_GROOPS_H__
+#define __CUDA_COOPERATIVE_GROOPS_H__
 // https://github.com/ROCm-Developer-Tools/hipamd/blob/develop/include/hip/amd_detail/amd_hip_cooperative_groups.h
 // http://www.irisa.fr/alf/downloads/collange/talks/collange_warp_synchronous_19.pdf
 namespace cooperative_groups {
@@ -74,9 +76,11 @@ namespace cooperative_groups {
   __device__ coalesced_group coalesced_threads();
   __device__ coalesced_group tiled_partition(const coalesced_group& parent, unsigned int tile_size);
   __device__ void wait(thread_group &tb);
+  __device__ void sync(thread_group &tb);
   __device__ void sync(thread_block &tb);
   __device__ bool is_valid(thread_block &tb);
   __device__ size_t group_size(thread_block const& g);
   __device__ size_t thread_rank(thread_block const& g);
   template <unsigned int Size> __device__ thread_block_tile<Size> tiled_partition(const thread_group&);
 }
+#endif /* __CUDA_COOPERATIVE_GROOPS_H__*/

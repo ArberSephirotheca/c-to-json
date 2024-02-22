@@ -569,6 +569,11 @@ extern __device__ unsigned long long atomicAdd_system(unsigned long long* addres
 extern __device__ float atomicAdd_system(float * address, float val);
 extern __device__ double atomicAdd_system(double* address, double val);
 
+__device__ int atomicCAS_block(unsigned long long * address, unsigned long long val, unsigned long long val2);
+__device__ int atomicCAS_block(long long * address, long long val, long long val2);
+__device__ int atomicCAS_block(long int * address, long int val, long int val2);
+__device__ int atomicCAS_block(int * address, int val, int val2);
+
 __device__ int atomicCAS(unsigned long long * address, unsigned long long val, unsigned long long val2);
 __device__ int atomicCAS(long long * address, long long val, long long val2);
 __device__ int atomicCAS(long int * address, long int val, long int val2);
@@ -578,9 +583,11 @@ extern __device__ int atomicAnd(int * address, int val);
 extern __device__ int atomicOr(int * address, int val);
 extern __device__ int atomicXor(int * address, int val);
 extern __device__ int atomicMin(int * address, int val);
+extern __device__ unsigned int atomicMin(unsigned int * address, unsigned int val);
 extern __device__ int atomicMax(int * address, int val);
-extern __device__ int atomicExch(int * address, int val);
 
+__device__ int atomicExch(int * address, int val);
+__device__ unsigned int atomicExch(unsigned int * address, unsigned int val);
 __device__ float atomicExch(float * address, float val);
 __device__ double atomicExch(double * address, double val);
 __device__ int atomicExch(int * address, int val);

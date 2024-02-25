@@ -159,6 +159,9 @@ __host__ __device__ void assert(int x);
 #endif
 
 /* C-1 */
+__device__ float atan(float x);
+__device__ double atan(double x);
+__device__ int __float_as_int(float  x); 
 __host__ __device__ double log(double x);
 __host__ __device__ double sqrt(double x);
 extern __device__ double rsqrt(double x);
@@ -591,9 +594,11 @@ __device__ unsigned int atomicExch(unsigned int * address, unsigned int val);
 __device__ float atomicExch(float * address, float val);
 __device__ double atomicExch(double * address, double val);
 __device__ int atomicExch(int * address, int val);
+
 __device__ float atomicExch_block(float * address, float val);
 __device__ double atomicExch_block(double * address, double val);
 __device__ int atomicExch_block(int * address, int val);
+__device__ unsigned int atomicExch_block(unsigned int * address, unsigned int val);
 
 __device__ int atomicSub(int * address, int val);
 

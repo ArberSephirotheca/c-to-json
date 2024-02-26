@@ -545,6 +545,50 @@ __device__ void __threadfence();
 __device__ void __threadfence_system();
 __device__ void __threadfence_block();
 
+typedef unsigned short __half;
+typedef struct __half2
+{
+    __half x, y;
+} __half2;
+
+typedef __half half;
+typedef __half2 half2;
+
+__host__ __device__ float2 __half22float2(const __half2 a);
+
+__host__ __device__ half2 __hadd2(const half2 a, const half2 b);
+
+__host__ __device__ half2 __hmax2(const half2 a, const half2 b);
+
+__host__ __device__ float __half2float(const half a);
+
+__host__ __device__ half __low2half(const half2 a);
+
+__host__ __device__ half __high2half(const half2 a);
+
+__host__ __device__ half2 make_half2(const half x, const half y);
+
+__host__ __device__ half2 __hmul2(const half2 a, const half2 b);
+
+__host__ __device__ half2 __half2half2(const half a);
+
+__host__ __device__ half __float2half(const float  a);
+
+template <typename T>
+__device__ T __shfl_xor_sync(unsigned mask, float var, int delta, int width);
+
+template <>
+__device__ half2 __shfl_xor_sync<half2>(unsigned mask, float var, int delta, int width);
+
+template <>
+__device__ float __shfl_xor_sync<float>(unsigned mask, float var, int delta, int width);
+
+template <>
+__device__ half __shfl_xor_sync<half>(unsigned mask, float var, int delta, int width);
+
+__device__ unsigned int __shfl_xor_sync(unsigned mask, unsigned int var, int laneMask, int width);
+
+
 extern __device__ int atomicInc(int * address, int val);
 extern __device__ unsigned int atomicInc(unsigned int * address, int val);
 

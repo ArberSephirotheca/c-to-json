@@ -173,8 +173,6 @@ __device__ float fmaf ( float  x, float  y, float  z );
 __device__ double asin ( double x );
 __device__ float __fmul_rn ( float  x, float  y );
 __host__ __device__ double tanh ( double  x );
-__device__ float sinf ( float  x );
-__device__ float cosf ( float  x );
 __device__ float __sinf ( float  x );
 __device__ float __cosf ( float  x );
 __device__ unsigned int __umulhi ( unsigned int  x, unsigned int  y );

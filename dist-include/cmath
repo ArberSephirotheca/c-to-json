@@ -1,4 +1,22 @@
 #pragma once
 namespace std {
-float pow ( float base, float exp );
+__host__ __device__ float pow ( float base, float exp );
+__host__ __device__ float exp ( float base);
+__host__ __device__ int abs(int num);
+__host__ __device__ int       abs( int n );
+__host__ __device__ long      abs( long n );
+__host__ __device__ long long abs( long long n );
+__host__ __device__ double       abs( double n );
+__host__ __device__ float abs( float n );
+__host__ __device__ long       labs( long n );
+__host__ __device__ long long llabs( long long n );
+
+__host__ __device__ double sqrt ( int arg );
+__host__ __device__ float       sqrt ( float arg );
+__host__ __device__ double      sqrt ( double arg );
+__host__ __device__ long double sqrt ( long double arg );
+
+__host__ __device__ float       sqrtf( float arg );
+__host__ __device__ long double sqrtl( long double arg );
+
 }

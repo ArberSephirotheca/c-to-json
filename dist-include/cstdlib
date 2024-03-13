@@ -5,19 +5,4 @@ constexpr T&& forward(T & arg) noexcept
 {
   return static_cast<T&&>(arg);
 }
-int       abs( int n );
-long      abs( long n );
-long long abs( long long n );
-double       abs( double n );
-float abs( float n );
-long       labs( long n );
-long long llabs( long long n );
-
-double sqrt ( int arg );
-float       sqrt ( float arg );
-double      sqrt ( double arg );
-long double sqrt ( long double arg );
-
-float       sqrtf( float arg );
-long double sqrtl( long double arg );
 }

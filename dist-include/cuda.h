@@ -534,6 +534,8 @@ __device__ dim3 extern const blockDim;
 __device__ dim3 extern const gridDim;
 __device__ int extern const warpSize;
 
+__device__ int __shfl_down(int var, unsigned int delta, int width=warpSize);
+__device__ int __shfl_down_sync(unsigned mask, int var, int delta, int width=warpSize);
 extern __device__ void __syncthreads(void);
 extern __device__ int __syncthreads_count(int predicate);
 extern __device__ int __syncthreads_and(int predicate);
@@ -543,16 +545,21 @@ __device__ void __threadfence();
 __device__ void __threadfence_system();
 __device__ void __threadfence_block();
 
-typedef unsigned short __half;
+typedef float __half;
 typedef struct __half2
 {
     __half x, y;
+    __host__ __device__ __half2(__half, __half);
 } __half2;
+__host__ __device__ __half2 operator-(__half2, __half2);
+__host__ __device__ __half2 operator+(__half2, __half2);
+__host__ __device__ __half2 operator*(__half2, __half2);
+__host__ __device__ __half2 operator/(__half2, __half2);
 
 typedef __half half;
 typedef __half2 half2;
-
 __host__ __device__ float2 __half22float2(const __half2 a);
+__host__ __device__ half2 __float22half2_rn(const float2);
 
 __host__ __device__ half2 __hadd2(const half2 a, const half2 b);
 

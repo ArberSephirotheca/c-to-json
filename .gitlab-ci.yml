@@ -7,7 +7,8 @@ build:
   script:
     - cd "$CI_PROJECT_DIR"
     - bash -c "make && make bdist"
-    - mkdir build && cd build
+    - cd build
+    - ls
     - cmake -DCMAKE_BUILD_TYPE=Release ..
     - cmake --build .
     - cpack -G DEB

@@ -7,8 +7,12 @@ build:
   script:
     - cd "$CI_PROJECT_DIR"
     - bash -c "make && make bdist"
+    - cd build
+    - cmake -DCMAKE_BUILD_TYPE=Release ..
+    - cmake --build .
+    - cpack -G DEB
   artifacts:
-    paths: [build/c-to-json-bin.tar.bz2]
+    paths: [build/c-to-json-bin.tar.bz2, build/c-to-json_*_amd64.deb]
 
 bundle:
   stage: deploy

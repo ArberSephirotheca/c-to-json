@@ -1,15 +1,6 @@
 #ifndef CUDA_CURAND_H
 #define CUDA_CURAND_H
 
-__device__ unsigned int __bugle_random_uint();
-__device__ unsigned long long __bugle_random_ull();
-__device__ uint4 __bugle_random_uint4();
-__device__ float __bugle_random_float();
-__device__ double __bugle_random_double();
-__device__ float2 __bugle_random_float2();
-__device__ float4 __bugle_random_float4();
-__device__ double2 __bugle_random_double2();
-
 struct curandStateXORWOW {
   volatile unsigned int fake_state;
 };

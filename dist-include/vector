@@ -1,7 +1,10 @@
 #pragma once
+#include <initializer_list>
 
 namespace std {
 template <class T> struct vector{
+  vector(std::initializer_list<T> initList);
+
   vector(size_t n);
   T operator[]( size_t pos ) const;
   T& operator[]( size_t pos );

@@ -119,9 +119,11 @@ struct make_unsigned;
 __host__ __device__ void __requires(bool);
 __host__ __device__ bool __other_int(int);
 __host__ __device__ bool __uniform_int(int);
+__host__ __device__ bool __distinct_int(int);
 __device__ bool __is_pow2(int);
 /* ------- */
 
+#define __assume(x) __requires(x)
 #define CUDART_PI_F             3.141592654f
 #define _DEVICE_QUALIFIER extern
 #define __mul24(x,y) ((x)*(y))

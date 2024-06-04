@@ -21,6 +21,8 @@ namespace chrono {
     Rep count() const;
   } ;
 
+  typedef duration<int64_t, nano> nanoseconds;
+
   struct high_resolution_clock {
     typedef duration<long long, nano> duration;
     typedef long long rep;
@@ -40,6 +42,15 @@ namespace chrono {
     system_clock& operator=(const system_clock&);
     operator double_duration();
     static system_clock now() noexcept;
+  };
+
+  struct time_point {
+    friend time_point operator-(const time_point&lhs, const time_point&rhs) noexcept;
+  };
+
+  struct steady_clock {
+    // Returns the current time_point of the steady clock
+    static time_point now() noexcept;
   };
 
   high_resolution_clock operator-(high_resolution_clock, high_resolution_clock);

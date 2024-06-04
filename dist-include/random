@@ -3,6 +3,9 @@ namespace std {
 struct mt19937 {
   mt19937(int);
 };
+struct default_random_engine {
+  explicit default_random_engine(int seed);
+};
 
 template< class RealType = double >
 struct uniform_real_distribution {

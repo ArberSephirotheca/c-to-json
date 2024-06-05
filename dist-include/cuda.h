@@ -584,7 +584,7 @@ __host__ __device__ half2 __half2half2(const half a);
 __host__ __device__ half __float2half(const float  a);
 
 template <typename T>
-__device__ T __shfl_xor_sync(unsigned mask, float var, int delta, int width);
+__device__ T __shfl_xor_sync(unsigned mask, float var, int delta, int width=warpSize);
 
 template <>
 __device__ half2 __shfl_xor_sync<half2>(unsigned mask, float var, int delta, int width);
@@ -595,7 +595,7 @@ __device__ float __shfl_xor_sync<float>(unsigned mask, float var, int delta, int
 template <>
 __device__ half __shfl_xor_sync<half>(unsigned mask, float var, int delta, int width);
 
-__device__ unsigned int __shfl_xor_sync(unsigned mask, unsigned int var, int laneMask, int width);
+__device__ unsigned int __shfl_xor_sync(unsigned mask, unsigned int var, int laneMask, int width=warpSize);
 
 
 extern __device__ int atomicInc(int * address, int val);

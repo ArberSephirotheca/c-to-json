@@ -19,3 +19,4 @@ void timeradd(struct timeval *a, struct timeval *b, struct timeval *res);
 void timersub(struct timeval *a, struct timeval *b, struct timeval *res);
 void timerclear(struct timeval *tvp);
 int timerisset(struct timeval *tvp);
+#define CLOCKS_PER_SEC ((clock_t)1000000)

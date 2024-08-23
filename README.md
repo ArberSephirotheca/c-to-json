@@ -5,23 +5,14 @@ This tool serializes the AST of a C file as a JSON object.
 ### [Download `c-to-json-bin.tar.bz2` for Linux x86-64bits](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/main/raw/build/c-to-json-bin.tar.bz2?job=build)
 ### [Download `c-to-json_1.0.0_amd64.deb` for Debian/Ubuntu/PopOS! x86-64bits](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/main/raw/build/c-to-json_1.0.0_amd64.deb?job=build)
 
+Docker scripts for:
+- [llvm-15.0](docker/llvm-15.Dockerfile)
+- [llvm-16.0](docker/llvm-16.Dockerfile)
+- [llvm-17.0](docker/llvm-17.Dockerfile)
+
 # Build from source (Ubuntu 22.04)
 
-**Requires LLVM 15.0 (or LLVM 16.0)**
-
 ```bash
-$ apt-get install -y \
-      llvm-15-dev \
-      libclang-15-dev \
-      build-essential \
-      zlib1g-dev \
-      m4 \
-      git \
-      lld \
-      ninja-build \
-      cmake \
-      upx-ucl \
-      python3
 $ make       # compiles c-to-json
 $ make bdist # generates the binary distribution
 $ ls build/c-to-json-bin.tar.bz2 # should generate a c-to-json.tar.bz2

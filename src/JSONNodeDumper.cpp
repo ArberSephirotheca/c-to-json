@@ -16,7 +16,9 @@
 #include "JSONNodeDumper.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/StringSwitch.h"
-
+#if LLVM_VERSION_MAJOR >= 17
+#include "llvm/ADT/Twine.h"
+#endif
 using namespace clang;
 
 void JSONNodeDumper::addPreviousDeclaration(const Decl *D) {
@@ -272,7 +274,11 @@ std::string JSONNodeDumper::createPointerRepresentation(const void *Ptr) {
   // Because JSON stores integer values as signed 64-bit integers, trying to
   // represent them as such makes for very ugly pointer values in the resulting
   // output. Instead, we convert the value to hex and treat it as a string.
+#if LLVM_VERSION_MAJOR >= 17
+  return "0x" + llvm::Twine::utohexstr(reinterpret_cast<uint64_t>(Ptr)).str();
+#else
   return "0x" + llvm::utohexstr(reinterpret_cast<uint64_t>(Ptr), true);
+#endif
 }
 
 llvm::json::Object JSONNodeDumper::createQualType(QualType QT, bool Desugar) {
@@ -682,7 +688,11 @@ void JSONNodeDumper::VisitObjCInterfaceType(const ObjCInterfaceType *OIT) {
 }
 
 void JSONNodeDumper::VisitPackExpansionType(const PackExpansionType *PET) {
+#if LLVM_VERSION_MAJOR >= 17
+  if (std::optional<unsigned> N = PET->getNumExpansions())
+#else
   if (llvm::Optional<unsigned> N = PET->getNumExpansions())
+#endif
     JOS.attribute("numExpansions", *N);
 }
 

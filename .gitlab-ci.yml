@@ -1,8 +1,17 @@
 ---
-image: registry.gitlab.com/umb-svl/c-to-json/base-ubuntu-22.04
+image: registry.gitlab.com/umb-svl/c-to-json/llvm-17
+
+compile:
+  image: "registry.gitlab.com/umb-svl/c-to-json/llvm-$VERSION"
+  stage: build
+  script:
+    - cd "$CI_PROJECT_DIR"
+    - bash -c "make && make bdist"
+  parallel:
+    matrix:
+    - VERSION: ["15", "16"]
 
 build:
-  image: registry.gitlab.com/umb-svl/c-to-json/base-ubuntu-22.04
   stage: build
   script:
     - cd "$CI_PROJECT_DIR"

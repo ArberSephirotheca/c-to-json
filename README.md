@@ -7,7 +7,7 @@ This tool serializes the AST of a C file as a JSON object.
 
 # Build from source (Ubuntu 22.04)
 
-**Requires LLVM 15.0 or higher**
+**Requires LLVM 15.0 (or LLVM 16.0)**
 
 ```bash
 $ apt-get install -y \
@@ -39,18 +39,4 @@ it to install at the user level.
 
 ```shell
 $ make install DESTDIR=dist/
-$ tree dist
-dist
-├── bin
-│   ├── c-to-json
-│   └── cu-to-json
-└── share
-    └── c-to-json
-        └── include
-            ├── cuda_curand.h
-            ├── cuda.h
-            ├── cuda_textures.h
-            ├── stdarg.h
-            └── stddef.h
-4 directories, 7 files
 ```

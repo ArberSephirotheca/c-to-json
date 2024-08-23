@@ -1,14 +1,26 @@
 version: "3.8"
 services:
-    base-ubuntu-22.04:
+    llvm-15:
         build:
-            dockerfile: docker/ubuntu-22.04.Dockerfile
+            dockerfile: docker/llvm-15.Dockerfile
             context: ..
-        image: registry.gitlab.com/umb-svl/c-to-json/base-ubuntu-22.04
+        image: registry.gitlab.com/umb-svl/c-to-json/llvm-15
 
-    dev-ubuntu-22.04:
-        depends_on: [base-ubuntu-22.04]
+    llvm-16:
         build:
-            dockerfile: docker/dev-ubuntu-22.04.Dockerfile
+            dockerfile: docker/llvm-16.Dockerfile
             context: ..
+        image: registry.gitlab.com/umb-svl/c-to-json/llvm-16
+
+    llvm-17:
+        build:
+            dockerfile: docker/llvm-17.Dockerfile
+            context: ..
+        image: registry.gitlab.com/umb-svl/c-to-json/llvm-17
+
+    #dev-ubuntu-22.04:
+        #depends_on: [base-ubuntu-22.04]
+        #build:
+            #dockerfile: docker/dev-ubuntu-22.04.Dockerfile
+            #context: ..
 

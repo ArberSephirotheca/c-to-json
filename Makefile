@@ -26,7 +26,13 @@ $(EXE): init $(SRC)
 gitlab-build:
 	 gitlab-runner exec docker build --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
 
-gitlab: gitlab-build
+gitlab-compile-15:
+	 gitlab-runner exec docker compile --env VERSION=15 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
+
+gitlab-compile-16:
+	 gitlab-runner exec docker compile --env VERSION=16 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
+
+gitlab: gitlab-build gitlab-compile-15 gitlab-compile-16
 
 
 install: $(EXE)

@@ -7,6 +7,7 @@ RUN apt-get update && \
     apt-get install -y \
       llvm-17-dev \
       libclang-17-dev \
+      libpolly-17-dev \
       build-essential \
       zlib1g-dev \
       m4 \
@@ -14,6 +15,8 @@ RUN apt-get update && \
       lld \
       ninja-build \
       cmake \
+      pkgconf \
+      libzstd-dev \
       upx-ucl \
       python3 && \
     apt-get clean && \

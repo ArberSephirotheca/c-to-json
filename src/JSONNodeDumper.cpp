@@ -678,6 +678,11 @@ void JSONNodeDumper::VisitVectorType(const VectorType *VT) {
 #endif
     JOS.attribute("vectorKind", "fixed-length sve predicate vector");
     break;
+#if LLVM_VERSION_MAJOR == 17
+  case VectorType::RVVFixedLengthDataVector:
+    JOS.attribute("vectorKind", "fixed-length data vector");
+    break;
+#endif
 #if LLVM_VERSION_MAJOR >= 18
   case VectorKind::RVVFixedLengthData:
     JOS.attribute("vectorKind", "fixed-length data vector");
@@ -706,6 +711,53 @@ void JSONNodeDumper::VisitUnresolvedUsingType(const UnresolvedUsingType *UUT) {
 
 void JSONNodeDumper::VisitUnaryTransformType(const UnaryTransformType *UTT) {
   switch (UTT->getUTTKind()) {
+#if LLVM_VERSION_MAJOR >= 16
+  case UnaryTransformType::RemoveVolatile:
+    JOS.attribute("transformKind", "remove_volatile");
+    break;
+  case UnaryTransformType::RemoveRestrict:
+    JOS.attribute("transformKind", "remove_restrict");
+    break;
+  case UnaryTransformType::RemoveReference:
+    JOS.attribute("transformKind", "remove_reference");
+    break;
+  case UnaryTransformType::RemovePointer:
+    JOS.attribute("transformKind", "remove_pointer");
+    break;
+  case UnaryTransformType::RemoveExtent:
+    JOS.attribute("transformKind", "remove_extent");
+    break;
+  case UnaryTransformType::RemoveCVRef:
+    JOS.attribute("transformKind", "remove_cv_ref");
+    break;
+  case UnaryTransformType::RemoveCV:
+    JOS.attribute("transformKind", "remove_cv");
+    break;
+  case UnaryTransformType::RemoveConst:
+    JOS.attribute("transformKind", "remove_const");
+    break;
+  case UnaryTransformType::RemoveAllExtents:
+    JOS.attribute("transformKind", "remove_all_extents");
+    break;
+  case UnaryTransformType::MakeUnsigned:
+    JOS.attribute("transformKind", "make_unsigned");
+    break;
+  case UnaryTransformType::MakeSigned:
+    JOS.attribute("transformKind", "make_signed");
+    break;
+  case UnaryTransformType::Decay:
+    JOS.attribute("transformKind", "decay");
+    break;
+  case UnaryTransformType::AddRvalueReference:
+    JOS.attribute("transformKind", "add_rvalue_reference");
+    break;
+  case UnaryTransformType::AddPointer:
+    JOS.attribute("transformKind", "add_pointer");
+    break;
+  case UnaryTransformType::AddLvalueReference:
+    JOS.attribute("transformKind", "add_lvalue_reference");
+    break;
+#endif
   case UnaryTransformType::EnumUnderlyingType:
     JOS.attribute("transformKind", "underlying_type");
     break;
@@ -862,6 +914,9 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
     case VarDecl::CInit: JOS.attribute("init", "c");  break;
     case VarDecl::CallInit: JOS.attribute("init", "call"); break;
     case VarDecl::ListInit: JOS.attribute("init", "list"); break;
+#if LLVM_VERSION_MAJOR >= 16
+    case VarDecl::ParenListInit: JOS.attribute("init", "paren_list"); break;
+#endif
     }
   }
   attributeOnlyIfTrue("isParameterPack", VD->isParameterPack());
@@ -1307,6 +1362,10 @@ void JSONNodeDumper::VisitCallExpr(const CallExpr *CE) {
 void JSONNodeDumper::VisitUnaryExprOrTypeTraitExpr(
     const UnaryExprOrTypeTraitExpr *TTE) {
   switch (TTE->getKind()) {
+#if LLVM_VERSION_MAJOR >= 18
+  case UETT_DataSizeOf: JOS.attribute("name", "data_sizeof"); break;
+  case UETT_VectorElements: JOS.attribute("name", "vec_elements"); break;
+#endif
   case UETT_SizeOf: JOS.attribute("name", "sizeof"); break;
   case UETT_AlignOf: JOS.attribute("name", "alignof"); break;
   case UETT_VecStep:  JOS.attribute("name", "vec_step"); break;

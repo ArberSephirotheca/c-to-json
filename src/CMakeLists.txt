@@ -20,5 +20,5 @@ set(APP_SRC
 string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
 
 add_executable(c-to-json ${APP_SRC})
-target_link_libraries(c-to-json ${CLANG_LIBS} ${LLVM_LIBS_CORE} ${LLVM_LDFLAGS})
+target_link_libraries(c-to-json ${CLANG_LIBS} ${LLVM_LIBS_CORE} ${LLVM_LDFLAGS} ${ZSTD_LDFLAGS})
 

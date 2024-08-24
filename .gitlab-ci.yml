@@ -18,12 +18,14 @@ build-mac:
     - saas-macos-medium-m1
   before_script:
     - echo "started by ${GITLAB_USER_NAME} / @${GITLAB_USER_LOGIN}"
-    - brew install llvm@15
+    - brew install llvm@${LLVM_VERSION} cmake pkg-config zstd
   script:
     - cd "$CI_PROJECT_DIR"
+    - export PATH="$HOMEBREW_PREFIX/opt/llvm@${LLVM_VERSION}/bin:$PATH"
     - bash -c "make && make bdist"
   variables:
     HOMEBREW_NO_AUTO_UPDATE: 1
+    LLVM_VERSION: 17
   artifacts:
     paths: [build/c-to-json-bin.tar.bz2]
 

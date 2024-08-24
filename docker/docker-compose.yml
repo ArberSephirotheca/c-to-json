@@ -18,9 +18,10 @@ services:
             context: ..
         image: registry.gitlab.com/umb-svl/c-to-json/llvm-17
 
-    #dev-ubuntu-22.04:
-        #depends_on: [base-ubuntu-22.04]
-        #build:
-            #dockerfile: docker/dev-ubuntu-22.04.Dockerfile
-            #context: ..
+    llvm-18:
+        build:
+            dockerfile: docker/llvm-18.Dockerfile
+            context: ..
+        image: registry.gitlab.com/umb-svl/c-to-json/llvm-18
+
 

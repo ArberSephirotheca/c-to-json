@@ -569,16 +569,21 @@ void JSONNodeDumper::VisitFunctionProtoType(const FunctionProtoType *T) {
 void JSONNodeDumper::VisitRValueReferenceType(const ReferenceType *RT) {
   attributeOnlyIfTrue("spelledAsLValue", RT->isSpelledAsLValue());
 }
+#if LLVM_VERSION_MAJOR >= 18
+#define ARRAY_SIZE_MODIFIER ArraySizeModifier
+#else
+#define ARRAY_SIZE_MODIFIER ArrayType
+#endif
 
 void JSONNodeDumper::VisitArrayType(const ArrayType *AT) {
   switch (AT->getSizeModifier()) {
-  case ArrayType::Star:
+  case ARRAY_SIZE_MODIFIER::Star:
     JOS.attribute("sizeModifier", "*");
     break;
-  case ArrayType::Static:
+  case ARRAY_SIZE_MODIFIER::Static:
     JOS.attribute("sizeModifier", "static");
     break;
-  case ArrayType::Normal:
+  case ARRAY_SIZE_MODIFIER::Normal:
     break;
   }
 
@@ -600,32 +605,77 @@ void JSONNodeDumper::VisitDependentSizedExtVectorType(
       "attrLoc", [VT, this] { writeSourceLocation(VT->getAttributeLoc()); });
 }
 
+#if LLVM_VERSION_MAJOR >= 18
+#define VECTOR_KIND VectorKind
+#else
+#define VECTOR_KIND VectorType
+#endif
+
 void JSONNodeDumper::VisitVectorType(const VectorType *VT) {
   JOS.attribute("numElements", VT->getNumElements());
   switch (VT->getVectorKind()) {
+#if LLVM_VERSION_MAJOR >= 18
+  case VectorKind::Generic:
+#else
   case VectorType::GenericVector:
+#endif
     break;
-  case VectorType::AltiVecVector:
+  case VECTOR_KIND::AltiVecVector:
     JOS.attribute("vectorKind", "altivec");
     break;
-  case VectorType::AltiVecPixel:
+  case VECTOR_KIND::AltiVecPixel:
     JOS.attribute("vectorKind", "altivec pixel");
     break;
-  case VectorType::AltiVecBool:
+  case VECTOR_KIND::AltiVecBool:
     JOS.attribute("vectorKind", "altivec bool");
     break;
+#if LLVM_VERSION_MAJOR >= 18
+  case VectorKind::Neon:
+#else
   case VectorType::NeonVector:
+#endif
     JOS.attribute("vectorKind", "neon");
     break;
+#if LLVM_VERSION_MAJOR >= 18
+  case VectorKind::NeonPoly:
+#else
   case VectorType::NeonPolyVector:
+#endif
     JOS.attribute("vectorKind", "neon poly");
     break;
+#if LLVM_VERSION_MAJOR >= 18
+  case VectorKind::SveFixedLengthData:
+#else
   case VectorType::SveFixedLengthDataVector:
+#endif
     JOS.attribute("vectorKind", "fixed-length sve data vector");
     break;
+#if LLVM_VERSION_MAJOR >= 18
+  case VectorKind::SveFixedLengthPredicate:
+#else
   case VectorType::SveFixedLengthPredicateVector:
+#endif
     JOS.attribute("vectorKind", "fixed-length sve predicate vector");
     break;
+#if LLVM_VERSION_MAJOR >= 18
+  case VectorKind::RVVFixedLengthData:
+    JOS.attribute("vectorKind", "fixed-length data vector");
+    break;
+  case VectorKind::RVVFixedLengthMask:
+    JOS.attribute("vectorKind", "fixed-length mask vector");
+    break;
+#if LLVM_VERSION_MAJOR >= 19
+  case VectorKind::RVVFixedLengthMask_1:
+    JOS.attribute("vectorKind", "fixed-length mask 1");
+    break;
+  case VectorKind::RVVFixedLengthMask_2:
+    JOS.attribute("vectorKind", "fixed-length mask 2");
+    break;
+  case VectorKind::RVVFixedLengthMask_4:
+    JOS.attribute("vectorKind", "fixed-length mask 4");
+    break;
+#endif
+#endif
   }
 }
 
@@ -807,7 +857,11 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
     JOS.attribute("storageClass", VarDecl::getStorageClassSpecifierString(SC));
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());
+#if LLVM_VERSION_MAJOR >= 18
+  attributeOnlyIfTrue("pure", FD->isPureVirtual());
+#else
   attributeOnlyIfTrue("pure", FD->isPure());
+#endif
   attributeOnlyIfTrue("explicitlyDeleted", FD->isDeletedAsWritten());
   attributeOnlyIfTrue("constexpr", FD->isConstexpr());
   attributeOnlyIfTrue("variadic", FD->isVariadic());
@@ -898,12 +952,19 @@ void JSONNodeDumper::VisitTemplateTemplateParmDecl(
             D->defaultArgumentWasInherited() ? "inherited from" : "previous");
     });
 }
+#if LLVM_VERSION_MAJOR >= 18
+#define LINKAGE_SPEC_LANGUAGE_IDS_C LinkageSpecLanguageIDs::C
+#define LINKAGE_SPEC_LANGUAGE_IDS_CXX LinkageSpecLanguageIDs::CXX
+#else
+#define LINKAGE_SPEC_LANGUAGE_IDS_C LinkageSpecDecl::lang_c
+#define LINKAGE_SPEC_LANGUAGE_IDS_CXX LinkageSpecDecl::lang_cxx
+#endif
 
 void JSONNodeDumper::VisitLinkageSpecDecl(const LinkageSpecDecl *LSD) {
   StringRef Lang;
   switch (LSD->getLanguage()) {
-  case LinkageSpecDecl::lang_c: Lang = "C"; break;
-  case LinkageSpecDecl::lang_cxx: Lang = "C++"; break;
+  case LINKAGE_SPEC_LANGUAGE_IDS_C: Lang = "C"; break;
+  case LINKAGE_SPEC_LANGUAGE_IDS_CXX: Lang = "C++"; break;
   }
   JOS.attribute("language", Lang);
   attributeOnlyIfTrue("hasBraces", LSD->hasBraces());
@@ -1151,15 +1212,23 @@ void JSONNodeDumper::VisitMemberExpr(const MemberExpr *ME) {
   case NOUR_Discarded: JOS.attribute("nonOdrUseReason", "discarded"); break;
   }
 }
-
+#if LLVM_VERSION_MAJOR >= 18
+#define CXX_NEW_INITIALIZATION_STYLE_NONE CXXNewInitializationStyle::None
+#define CXX_NEW_INITIALIZATION_STYLE_PARENS CXXNewInitializationStyle::Parens
+#define CXX_NEW_INITIALIZATION_STYLE_BRACES CXXNewInitializationStyle::Braces
+#else
+#define CXX_NEW_INITIALIZATION_STYLE_NONE CXXNewExpr::NoInit
+#define CXX_NEW_INITIALIZATION_STYLE_PARENS CXXNewExpr::CallInit
+#define CXX_NEW_INITIALIZATION_STYLE_BRACES CXXNewExpr::ListInit
+#endif
 void JSONNodeDumper::VisitCXXNewExpr(const CXXNewExpr *NE) {
   attributeOnlyIfTrue("isGlobal", NE->isGlobalNew());
   attributeOnlyIfTrue("isArray", NE->isArray());
   attributeOnlyIfTrue("isPlacement", NE->getNumPlacementArgs() != 0);
   switch (NE->getInitializationStyle()) {
-  case CXXNewExpr::NoInit: break;
-  case CXXNewExpr::CallInit: JOS.attribute("initStyle", "call"); break;
-  case CXXNewExpr::ListInit: JOS.attribute("initStyle", "list"); break;
+  case CXX_NEW_INITIALIZATION_STYLE_NONE: break;
+  case CXX_NEW_INITIALIZATION_STYLE_PARENS: JOS.attribute("initStyle", "call"); break;
+  case CXX_NEW_INITIALIZATION_STYLE_BRACES: JOS.attribute("initStyle", "list"); break;
   }
   if (const FunctionDecl *FD = NE->getOperatorNew())
     JOS.attribute("operatorNewDecl", createBareDeclRef(FD));
@@ -1264,6 +1333,17 @@ void JSONNodeDumper::VisitCXXUnresolvedConstructExpr(
     JOS.attribute("typeAsWritten", createQualType(UCE->getTypeAsWritten()));
   attributeOnlyIfTrue("list", UCE->isListInitialization());
 }
+#if LLVM_VERSION_MAJOR >= 18
+#define CXX_CONSTRUCTION_KIND_COMPLETE CXXConstructionKind::Complete
+#define CXX_CONSTRUCTION_KIND_NON_VIRTUAL CXXConstructionKind::NonVirtualBase
+#define CXX_CONSTRUCTION_KIND_VIRTUAL CXXConstructionKind::VirtualBase
+#define CXX_CONSTRUCTION_KIND_DELEGATING CXXConstructionKind::Delegating
+#else
+#define CXX_CONSTRUCTION_KIND_COMPLETE CXXConstructExpr::CK_Complete
+#define CXX_CONSTRUCTION_KIND_NON_VIRTUAL CXXConstructExpr::CK_NonVirtualBase
+#define CXX_CONSTRUCTION_KIND_VIRTUAL CXXConstructExpr::CK_VirtualBase
+#define CXX_CONSTRUCTION_KIND_DELEGATING CXXConstructExpr::CK_Delegating
+#endif
 
 void JSONNodeDumper::VisitCXXConstructExpr(const CXXConstructExpr *CE) {
   CXXConstructorDecl *Ctor = CE->getConstructor();
@@ -1275,16 +1355,16 @@ void JSONNodeDumper::VisitCXXConstructExpr(const CXXConstructExpr *CE) {
   attributeOnlyIfTrue("hadMultipleCandidates", CE->hadMultipleCandidates());
 
   switch (CE->getConstructionKind()) {
-  case CXXConstructExpr::CK_Complete:
+  case CXX_CONSTRUCTION_KIND_COMPLETE:
     JOS.attribute("constructionKind", "complete");
     break;
-  case CXXConstructExpr::CK_Delegating:
+  case CXX_CONSTRUCTION_KIND_DELEGATING:
     JOS.attribute("constructionKind", "delegating");
     break;
-  case CXXConstructExpr::CK_NonVirtualBase:
+  case CXX_CONSTRUCTION_KIND_NON_VIRTUAL:
     JOS.attribute("constructionKind", "non-virtual base");
     break;
-  case CXXConstructExpr::CK_VirtualBase:
+  case CXX_CONSTRUCTION_KIND_VIRTUAL:
     JOS.attribute("constructionKind", "virtual base");
     break;
   }
@@ -1508,17 +1588,21 @@ void JSONNodeDumper::visitBlockCommandComment(
   if (!Args.empty())
     JOS.attribute("args", std::move(Args));
 }
-
+#if LLVM_VERSION_MAJOR >= 18
+#define PARAM_COMMAND_PASS_DIRECTION comments::ParamCommandPassDirection
+#else
+#define PARAM_COMMAND_PASS_DIRECTION comments::ParamCommandComment
+#endif
 void JSONNodeDumper::visitParamCommandComment(
     const comments::ParamCommandComment *C, const comments::FullComment *FC) {
   switch (C->getDirection()) {
-  case comments::ParamCommandComment::In:
+  case PARAM_COMMAND_PASS_DIRECTION::In:
     JOS.attribute("direction", "in");
     break;
-  case comments::ParamCommandComment::Out:
+  case PARAM_COMMAND_PASS_DIRECTION::Out:
     JOS.attribute("direction", "out");
     break;
-  case comments::ParamCommandComment::InOut:
+  case PARAM_COMMAND_PASS_DIRECTION::InOut:
     JOS.attribute("direction", "in,out");
     break;
   }

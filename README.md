@@ -9,8 +9,9 @@ Docker scripts for:
 - [llvm-15.0 in Ubuntu 22.04](docker/llvm-15.Dockerfile)
 - [llvm-16.0 in Ubuntu 24.04](docker/llvm-16.Dockerfile)
 - [llvm-17.0 in Ubuntu 24.04](docker/llvm-17.Dockerfile)
+- [llvm-18.0 in Ubuntu 24.04](docker/llvm-18.Dockerfile)
 
-# Build from source (Ubuntu 22.04)
+# Build from source
 
 ```bash
 $ make       # compiles c-to-json

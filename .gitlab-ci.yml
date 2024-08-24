@@ -1,15 +1,15 @@
 ---
-image: registry.gitlab.com/umb-svl/c-to-json/llvm-17
+image: registry.gitlab.com/umb-svl/c-to-json/llvm-18
 
 compile:
   image: "registry.gitlab.com/umb-svl/c-to-json/llvm-$VERSION"
   stage: build
   script:
     - cd "$CI_PROJECT_DIR"
-    - bash -c "make && make bdist"
+    - bash -c "make"
   parallel:
     matrix:
-    - VERSION: ["15", "16"]
+    - VERSION: ["15", "16", "17"]
 
 build:
   stage: build

@@ -11,6 +11,22 @@ compile:
     matrix:
     - VERSION: ["15", "16", "17"]
 
+build-mac:
+  stage: build
+  image: macos-14-xcode-15
+  tags:
+    - saas-macos-medium-m1
+  before_script:
+    - echo "started by ${GITLAB_USER_NAME} / @${GITLAB_USER_LOGIN}"
+    - brew install llvm@15
+  script:
+    - cd "$CI_PROJECT_DIR"
+    - bash -c "make && make bdist"
+  variables:
+    HOMEBREW_NO_AUTO_UPDATE: 1
+  artifacts:
+    paths: [build/c-to-json-bin.tar.bz2]
+
 build:
   stage: build
   script:

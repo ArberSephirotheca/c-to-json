@@ -3,6 +3,7 @@
 This tool serializes the AST of a C file as a JSON object.
 
 ### [Download `c-to-json-bin.tar.bz2` for Linux x86-64bits](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/main/raw/build/c-to-json-bin.tar.bz2?job=build)
+### [Download `c-to-json-bin.tar.bz2` for macOS arm64 (M1/M2/M3)](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/main/raw/build/c-to-json-bin.tar.bz2?job=build-mac)
 ### [Download `c-to-json_1.0.0_amd64.deb` for Debian/Ubuntu/PopOS! x86-64bits](https://gitlab.com/umb-svl/c-to-json/-/jobs/artifacts/main/raw/build/c-to-json_1.0.0_amd64.deb?job=build)
 
 Docker scripts for:

@@ -6,6 +6,7 @@ ENV TZ="America/New_York"
 RUN apt-get update && \
     apt-get install -y \
       llvm-15-dev \
+      libzstd-dev \
       libclang-15-dev \
       build-essential \
       zlib1g-dev \

@@ -1366,6 +1366,10 @@ void JSONNodeDumper::VisitUnaryExprOrTypeTraitExpr(
   case UETT_DataSizeOf: JOS.attribute("name", "data_sizeof"); break;
   case UETT_VectorElements: JOS.attribute("name", "vec_elements"); break;
 #endif
+#if LLVM_VERSION_MAJOR >= 19
+  case UETT_PtrAuthTypeDiscriminator:
+    JOS.attribute("name", "__builtin_ptrauth_type_discriminator"); break;
+#endif
   case UETT_SizeOf: JOS.attribute("name", "sizeof"); break;
   case UETT_AlignOf: JOS.attribute("name", "alignof"); break;
   case UETT_VecStep:  JOS.attribute("name", "vec_step"); break;
@@ -1592,6 +1596,33 @@ void JSONNodeDumper::VisitGotoStmt(const GotoStmt *GS) {
 
 void JSONNodeDumper::VisitWhileStmt(const WhileStmt *WS) {
   attributeOnlyIfTrue("hasVar", WS->hasVarStorage());
+}
+
+void JSONNodeDumper::VisitGCCAsmStmt(const GCCAsmStmt *AS) {
+  attributeOnlyIfTrue("isVolatile", AS->isVolatile());
+  attributeOnlyIfTrue("isSimple", AS->isSimple());
+
+  if (const StringLiteral *S = AS->getAsmString())
+    JOS.attribute("asmString", S->getString());
+
+  JOS.attribute("numOutputs", AS->getNumOutputs());
+  JOS.attribute("numInputs", AS->getNumInputs());
+
+  // Per-operand constraints (outputs first, then inputs), in the same order
+  // that operand expressions appear in `inner`.
+  JOS.attributeArray("constraints", [AS, this] {
+    for (unsigned i = 0, n = AS->getNumOutputs(); i != n; ++i)
+      JOS.value(AS->getOutputConstraint(i));
+    for (unsigned i = 0, n = AS->getNumInputs(); i != n; ++i)
+      JOS.value(AS->getInputConstraint(i));
+  });
+
+  if (AS->getNumClobbers() > 0) {
+    JOS.attributeArray("clobbers", [AS, this] {
+      for (unsigned i = 0, n = AS->getNumClobbers(); i != n; ++i)
+        JOS.value(AS->getClobber(i));
+    });
+  }
 }
 
 void JSONNodeDumper::VisitObjCAtCatchStmt(const ObjCAtCatchStmt* OACS) {

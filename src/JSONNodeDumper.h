@@ -332,6 +332,7 @@ public:
   void VisitLabelStmt(const LabelStmt *LS);
   void VisitGotoStmt(const GotoStmt *GS);
   void VisitWhileStmt(const WhileStmt *WS);
+  void VisitGCCAsmStmt(const GCCAsmStmt *AS);
   void VisitObjCAtCatchStmt(const ObjCAtCatchStmt *OACS);
 
   void VisitNullTemplateArgument(const TemplateArgument &TA);

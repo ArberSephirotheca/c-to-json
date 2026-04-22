@@ -9,7 +9,7 @@ compile:
     - bash -c "make"
   parallel:
     matrix:
-    - VERSION: ["15", "16", "17"]
+    - VERSION: ["15", "16", "17", "19"]
 
 build-mac:
   stage: build

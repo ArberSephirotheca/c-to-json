@@ -35,7 +35,10 @@ gitlab-compile-16:
 gitlab-compile-17:
 	 gitlab-runner exec docker compile --env VERSION=17 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
 
-gitlab: gitlab-build gitlab-compile-15 gitlab-compile-16 gitlab-compile-17
+gitlab-compile-19:
+	 gitlab-runner exec docker compile --env VERSION=19 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
+
+gitlab: gitlab-build gitlab-compile-15 gitlab-compile-16 gitlab-compile-17 gitlab-compile-19
 
 
 install: $(EXE)

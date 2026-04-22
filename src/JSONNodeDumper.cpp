@@ -811,7 +811,9 @@ void JSONNodeDumper::VisitObjCInterfaceType(const ObjCInterfaceType *OIT) {
 }
 
 void JSONNodeDumper::VisitPackExpansionType(const PackExpansionType *PET) {
-#if LLVM_VERSION_MAJOR >= 17
+#if LLVM_VERSION_MAJOR >= 21
+  if (UnsignedOrNone N = PET->getNumExpansions())
+#elif LLVM_VERSION_MAJOR >= 17
   if (std::optional<unsigned> N = PET->getNumExpansions())
 #else
   if (llvm::Optional<unsigned> N = PET->getNumExpansions())
@@ -1370,6 +1372,9 @@ void JSONNodeDumper::VisitUnaryExprOrTypeTraitExpr(
   case UETT_PtrAuthTypeDiscriminator:
     JOS.attribute("name", "__builtin_ptrauth_type_discriminator"); break;
 #endif
+#if LLVM_VERSION_MAJOR >= 21
+  case UETT_CountOf: JOS.attribute("name", "_Countof"); break;
+#endif
   case UETT_SizeOf: JOS.attribute("name", "sizeof"); break;
   case UETT_AlignOf: JOS.attribute("name", "alignof"); break;
   case UETT_VecStep:  JOS.attribute("name", "vec_step"); break;
@@ -1602,8 +1607,12 @@ void JSONNodeDumper::VisitGCCAsmStmt(const GCCAsmStmt *AS) {
   attributeOnlyIfTrue("isVolatile", AS->isVolatile());
   attributeOnlyIfTrue("isSimple", AS->isSimple());
 
+#if LLVM_VERSION_MAJOR >= 21
+  JOS.attribute("asmString", AS->getAsmString());
+#else
   if (const StringLiteral *S = AS->getAsmString())
     JOS.attribute("asmString", S->getString());
+#endif
 
   JOS.attribute("numOutputs", AS->getNumOutputs());
   JOS.attribute("numInputs", AS->getNumInputs());

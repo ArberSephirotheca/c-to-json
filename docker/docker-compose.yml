@@ -30,4 +30,10 @@ services:
             context: ..
         image: registry.gitlab.com/umb-svl/c-to-json/llvm-19
 
+    llvm-20:
+        build:
+            dockerfile: docker/llvm-20.Dockerfile
+            context: ..
+        image: registry.gitlab.com/umb-svl/c-to-json/llvm-20
+
 

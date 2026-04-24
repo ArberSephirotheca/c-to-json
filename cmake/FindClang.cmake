@@ -35,6 +35,20 @@ if(${CLANG_VERSION_MAJOR} GREATER 17)
   FIND_AND_ADD_CLANG_LIB(clangAPINotes)
 endif()
 
+# LLVM 23 split several functional areas into their own libraries. The
+# inter-library dependencies also introduce cycles; callers must wrap
+# ${CLANG_LIBS} in --start-group/--end-group (see src/CMakeLists.txt).
+if(${CLANG_VERSION_MAJOR} GREATER_EQUAL 23)
+  FIND_AND_ADD_CLANG_LIB(clangAnalysisLifetimeSafety)
+  FIND_AND_ADD_CLANG_LIB(clangDependencyScanning)
+  FIND_AND_ADD_CLANG_LIB(clangOptions)
+  FIND_AND_ADD_CLANG_LIB(clangScalableStaticAnalysisFrameworkFrontend)
+  FIND_AND_ADD_CLANG_LIB(clangScalableStaticAnalysisFrameworkAnalyses)
+  FIND_AND_ADD_CLANG_LIB(clangScalableStaticAnalysisFrameworkTool)
+  FIND_AND_ADD_CLANG_LIB(clangScalableStaticAnalysisFrameworkCore)
+  FIND_AND_ADD_CLANG_LIB(clangUnifiedSymbolResolution)
+endif()
+
 MESSAGE(STATUS "Clang libs: " ${CLANG_LIBS})
 
 if(CLANG_LIBS)

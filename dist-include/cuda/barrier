@@ -1,0 +1,19 @@
+#ifndef __CUDA_BARRIER__
+#define __CUDA_BARRIER__
+namespace cuda {
+  struct thread_scope_block {};
+
+  template <class Scope>
+  class barrier {
+  public:
+    struct arrival_token {};
+    __device__ arrival_token arrive(int = 1);
+    __device__ void wait(arrival_token);
+    __device__ void arrive_and_wait();
+    __device__ void arrive_and_drop();
+  };
+
+  template <class Scope>
+  __device__ void init(barrier<Scope>*, int);
+}
+#endif

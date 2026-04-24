@@ -1,0 +1,11 @@
+#pragma once
+#include <float.h>
+#include <math.h>
+
+namespace std {
+  template<typename T> struct numeric_limits {
+    __host__ __device__ static T max()      { return (T)FLT_MAX; }
+    __host__ __device__ static T lowest()   { return (T)-FLT_MAX; }
+    __host__ __device__ static T infinity() { return (T)INFINITY; }
+  };
+}

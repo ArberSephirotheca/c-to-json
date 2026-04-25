@@ -1,4 +1,5 @@
 #pragma once
+#include <math.h>
 namespace std {
 __host__ __device__ float pow ( float base, float exp );
 __host__ __device__ float exp ( float base);

@@ -15,5 +15,14 @@ namespace cuda {
 
   template <class Scope>
   __device__ void init(barrier<Scope>*, int);
+
+  template <unsigned int Align>
+  struct aligned_size_t {
+    unsigned int value;
+    __host__ __device__ aligned_size_t(unsigned int s) : value(s) {}
+  };
+
+  template <class Group, class T, class Size, class Scope>
+  __device__ void memcpy_async(Group g, T* dst, const T* src, Size size, barrier<Scope>& bar);
 }
 #endif

@@ -193,7 +193,7 @@ __host__ __device__ double pow(double x, double y);
 extern __device__ float rsqrtf(float x);
 extern __host__ __device__ float sqrtf(float x);
 __host__ __device__ float exp(float x);
-extern __device__ float expf(float x);
+extern __host__ __device__ float expf(float x);
 extern __device__ float __expf(float x);
 extern __device__ float exp2f(float x);
 extern __device__ float logf(float x);

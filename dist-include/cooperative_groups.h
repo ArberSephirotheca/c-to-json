@@ -73,6 +73,7 @@ namespace cooperative_groups {
   __device__ thread_group tiled_partition(const thread_block& parent, unsigned int tile_size);
   __device__ tiled_group tiled_partition(const tiled_group& parent, unsigned int tile_size);
   __device__ thread_block this_thread_block(void);
+  __device__ thread_block_tile<1> this_thread();
   __device__ coalesced_group coalesced_threads();
   __device__ coalesced_group tiled_partition(const coalesced_group& parent, unsigned int tile_size);
   __device__ void wait(thread_group &tb);

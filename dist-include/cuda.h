@@ -54,6 +54,7 @@ typedef unsigned long size_t;
 #include "time.h"
 #include "cmath"
 #include "iostream"
+#include "chrono"
 
 #ifndef int8_t
 typedef signed char int8_t;
@@ -183,9 +184,9 @@ __device__ float erff ( float  x );
 __device__ double atan2 ( double  y, double  x );
 __device__ void sincos ( double  x, double* sptr, double* cptr );
 extern __device__ float length(float v);
-__device__ float atan2f ( float  y, float  x );
+__host__ __device__ float atan2f ( float  y, float  x );
 __host__ __device__ float powf ( float  x, float  y );
-__device__ double acos ( double  x );
+__host__ __device__ double acos ( double  x );
 __device__ float __fsqrt_rn ( float  x );
 __host__ __device__ void __sincosf( float  x, float* sptr, float* cptr );
 __host__ __device__ void sincosf( float  x, float* sptr, float* cptr );
@@ -195,12 +196,12 @@ extern __host__ __device__ float sqrtf(float x);
 __host__ __device__ float exp(float x);
 extern __host__ __device__ float expf(float x);
 extern __device__ float __expf(float x);
-extern __device__ float exp2f(float x);
-extern __device__ float logf(float x);
+extern __host__ __device__ float exp2f(float x);
+extern __host__ __device__ float logf(float x);
 extern __device__ float __logf(float x);
-extern __device__ float log2f(float x);
-extern __device__ float log10f(float x);
-extern __device__ float log1pf(float x);
+extern __host__ __device__ float log2f(float x);
+extern __host__ __device__ float log10f(float x);
+extern __host__ __device__ float log1pf(float x);
 __device__ __host__ float fabsf(float x);
 extern __device__ int __ffs(int x);
 extern __device__ float abs(float x);
@@ -210,15 +211,15 @@ __host__ __device__ double cos(double x);
 __host__ __device__ float cosf(float);
 __host__ __device__ double ceil ( double  x );
 
-extern __device__ float atanf(float x);
+extern __host__ __device__ float atanf(float x);
 
 /* C-2 */
 extern __device__ float __fdividef(float x, float y);
 extern __device__ double round(double x);
 extern __device__ double floor(double x);
-extern __device__ float ceilf(float x);
-extern __device__ float floorf(float x);
-extern __device__ float fminf(float x, float y);
+extern __host__ __device__ float ceilf(float x);
+extern __host__ __device__ float floorf(float x);
+extern __host__ __device__ float fminf(float x, float y);
 
 /* cuda_vectors.h */
 extern __device__ float clamp(float f, float a, float b);
@@ -508,7 +509,7 @@ extern __device__ float4 lerp(float4 a, float4 b, float w);
 
 extern __device__ float3 cross(float3 a, float3 b);
 
-extern __device__ float fminf ( float  x, float  y );
+extern __host__ __device__ float fminf ( float  x, float  y );
 extern __device__ float3 fminf ( float3  x, float3  y );
 extern __device__ float fmaxf ( float  x, float  y );
 extern __device__ float3 fmaxf ( float3  x, float3  y );

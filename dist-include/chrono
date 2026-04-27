@@ -19,10 +19,12 @@ namespace chrono {
     class Rep,
     class Period = std::ratio<1>
   > struct duration {
+    duration();
+    template<class Other> duration(const Other&);
     Rep count() const;
   } ;
 
-  typedef duration<int64_t, nano> nanoseconds;
+  typedef duration<long long, nano> nanoseconds;
 
   struct high_resolution_clock {
     typedef duration<long long, nano> duration;
@@ -34,6 +36,8 @@ namespace chrono {
   };
 
   typedef duration<long long, milli> milliseconds;
+  typedef duration<long long, std::ratio<1, 1000000>> microseconds;
+  typedef duration<long long> seconds;
 
   struct system_clock {
     typedef duration<double> double_duration;

@@ -5,4 +5,14 @@ namespace std {
   struct _minmax_pair { ForwardIt first; ForwardIt second; };
   template<class ForwardIt>
   _minmax_pair<ForwardIt> minmax_element(ForwardIt first, ForwardIt last);
+  template<class ForwardIt>
+  ForwardIt min_element(ForwardIt first, ForwardIt last);
+  template<class ForwardIt>
+  ForwardIt max_element(ForwardIt first, ForwardIt last);
+
+  template<class InputIt, class UnaryFunction>
+  inline UnaryFunction for_each(InputIt, InputIt, UnaryFunction f) { return f; }
+
+  template<class InputIt>
+  inline InputIt next(InputIt it, int n = 1) { return it; }
 }

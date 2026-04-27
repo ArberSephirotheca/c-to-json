@@ -20,10 +20,18 @@ namespace std {
     int compare(const string&) const;
     int compare(const char*) const;
   };
-  string operator+ (string, string);
   string operator+ (const char*, const string &);
   string operator+ (const string &, const char*);
   istream& getline(std::istream& is, std::string& s, char delim = '\n');
   int stoi (const string&  str, size_t* idx = 0, int base = 10);
+  float stof (const string& str, size_t* idx = 0);
+  double stod (const string& str, size_t* idx = 0);
+  long stol (const string& str, size_t* idx = 0, int base = 10);
+  string to_string(int);
+  string to_string(long);
+  string to_string(unsigned);
+  string to_string(unsigned long);
+  string to_string(float);
+  string to_string(double);
   ostream& operator<<(ostream& os, const string& s);
 }

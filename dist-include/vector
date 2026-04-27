@@ -3,6 +3,8 @@
 
 namespace std {
 template <class T> struct vector{
+  typedef T* iterator;
+  typedef const T* const_iterator;
   vector();
   vector(std::initializer_list<T> initList);
 
@@ -14,5 +16,7 @@ template <class T> struct vector{
   size_t size() const noexcept;
   T* begin() noexcept;
   T* end() noexcept;
+  const_iterator begin() const noexcept;
+  const_iterator end() const noexcept;
 };
 }

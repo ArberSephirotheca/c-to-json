@@ -23,3 +23,4 @@ char *fgets(char *, int, FILE *);
 int fflush(FILE *stream);
 int getchar(void);
 int feof(FILE *stream);
+int fgetc(FILE *stream);

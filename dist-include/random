@@ -26,4 +26,22 @@ struct uniform_real_distribution {
    result_type min() const;
    result_type max() const;
 };
+
+template< class IntType = int >
+struct uniform_int_distribution {
+  typedef IntType result_type;
+  explicit uniform_int_distribution(result_type a = 0, result_type b = 0);
+  template <class URNG> result_type operator()(URNG& gen);
+  result_type min() const;
+  result_type max() const;
+};
+
+template< class RealType = double >
+struct normal_distribution {
+  typedef RealType result_type;
+  explicit normal_distribution(result_type mean = 0.0, result_type stddev = 1.0);
+  template <class URNG> result_type operator()(URNG& gen);
+  result_type mean() const;
+  result_type stddev() const;
+};
 }

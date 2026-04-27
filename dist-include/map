@@ -1,1 +1,10 @@
 #pragma once
+
+namespace std {
+  template <class Key, class T> struct map {
+    map();
+    T& operator[](const Key&);
+    size_t size() const;
+    size_t count(const Key&) const;
+  };
+}

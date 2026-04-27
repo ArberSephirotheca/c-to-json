@@ -1,0 +1,16 @@
+#pragma once
+
+namespace std {
+  template <class T> struct remove_reference      { typedef T type; };
+  template <class T> struct remove_reference<T&>  { typedef T type; };
+  template <class T> struct remove_reference<T&&> { typedef T type; };
+
+  template <class T> struct remove_const          { typedef T type; };
+  template <class T> struct remove_const<const T> { typedef T type; };
+
+  template <class T> struct is_integral { static constexpr bool value = false; };
+  template <> struct is_integral<int>           { static constexpr bool value = true; };
+  template <> struct is_integral<unsigned int>  { static constexpr bool value = true; };
+  template <> struct is_integral<long>          { static constexpr bool value = true; };
+  template <> struct is_integral<unsigned long> { static constexpr bool value = true; };
+}

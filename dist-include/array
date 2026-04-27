@@ -1,0 +1,16 @@
+#pragma once
+
+namespace std {
+  template <class T, size_t N> struct array {
+    T data_[N];
+    T& operator[](size_t i);
+    const T& operator[](size_t i) const;
+    T* data() noexcept;
+    const T* data() const noexcept;
+    size_t size() const noexcept;
+    T* begin() noexcept;
+    T* end() noexcept;
+    const T* begin() const noexcept;
+    const T* end() const noexcept;
+  };
+}

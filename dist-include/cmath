@@ -19,6 +19,10 @@ __host__ __device__ long double sqrt ( long double arg );
 
 __host__ __device__ float       sqrtf( float arg );
 __host__ __device__ long double sqrtl( long double arg );
+
+__host__ __device__ float  fabs( float n );
+__host__ __device__ double fabs( double n );
+__host__ __device__ long double fabs( long double n );
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif

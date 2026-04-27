@@ -4,6 +4,8 @@ namespace std {
 
 template <class T>
 class initializer_list {
+    const T* __begin_;
+    const T* __end_;
 public:
     using value_type      = T;
     using reference       = const T&;

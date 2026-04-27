@@ -17,10 +17,13 @@ namespace std {
     static constexpr size_t npos = -1;
     string& replace(size_t pos, size_t count, const std::string& str);
     string& append(const string& str, size_t pos=0, size_t count=npos);
+    int compare(const string&) const;
+    int compare(const char*) const;
   };
   string operator+ (string, string);
   string operator+ (const char*, const string &);
   string operator+ (const string &, const char*);
   istream& getline(std::istream& is, std::string& s, char delim = '\n');
   int stoi (const string&  str, size_t* idx = 0, int base = 10);
+  ostream& operator<<(ostream& os, const string& s);
 }

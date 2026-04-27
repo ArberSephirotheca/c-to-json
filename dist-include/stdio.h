@@ -20,3 +20,6 @@ int fscanf(FILE *stream, const char *format, ...);
 int sscanf(const char *str, const char *format, ...);
 int fseek(FILE *stream, long offset, int whence);
 char *fgets(char *, int, FILE *);
+int fflush(FILE *stream);
+int getchar(void);
+int feof(FILE *stream);

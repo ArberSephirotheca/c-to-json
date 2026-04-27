@@ -1,6 +1,9 @@
-namespace std{
+#pragma once
+#include <iostream>
+
+namespace std {
   struct stringstream {
-    stringstream str() const;
-    std::ostream& operator<<(const char*) const;
+    const char* str() const;
+    template <typename T> stringstream& operator<<(const T&);
   };
 }

@@ -1,4 +1,8 @@
 namespace std {
   template<class InputIt, class OutputIt, class UnaryOperation>
   OutputIt transform(InputIt first, InputIt last, OutputIt d_first, UnaryOperation unary_op);
+  template<class ForwardIt>
+  struct _minmax_pair { ForwardIt first; ForwardIt second; };
+  template<class ForwardIt>
+  _minmax_pair<ForwardIt> minmax_element(ForwardIt first, ForwardIt last);
 }

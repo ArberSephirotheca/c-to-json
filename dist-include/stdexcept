@@ -1,0 +1,9 @@
+#pragma once
+
+namespace std {
+  class runtime_error {
+  public:
+    runtime_error(const char*);
+    const char* what() const noexcept;
+  };
+}

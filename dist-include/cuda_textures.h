@@ -13,7 +13,7 @@
 typedef unsigned long long cudaTextureObject_t;
 
 template<class T, int texType = cudaTextureType1D, enum cudaTextureReadMode mode = cudaReadModeElementType>
-struct texture { T a; int b; enum cudaTextureReadMode c; };
+struct __attribute__((device_builtin_texture_type)) texture { T a; int b; enum cudaTextureReadMode c; };
 
 /* texture_fetch_instructions.h */
 

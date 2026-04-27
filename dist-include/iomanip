@@ -1,0 +1,11 @@
+#pragma once
+#include <iostream>
+
+namespace std {
+  struct _setprecision_t {};
+  _setprecision_t setprecision(int);
+  _setprecision_t setw(int);
+  ostream& operator<<(ostream&, const _setprecision_t&);
+  ostream& fixed(ostream&);
+  ostream& left(ostream&);
+}

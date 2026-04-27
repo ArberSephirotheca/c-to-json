@@ -2,7 +2,11 @@
 
 namespace std {
 
+typedef long streamsize;
+
 struct ostream {
+    streamsize precision() const;
+    streamsize precision(streamsize);
     __device__ __host__ ostream& operator<< (int&);
     __device__ __host__ ostream& operator<< (unsigned int&);
     __device__ __host__ ostream& operator<< (long&);
@@ -68,3 +72,7 @@ extern wostream wcout;
 extern ostream cerr;
 
 }
+
+#include <sstream>
+#include <stdexcept>
+#include <string>

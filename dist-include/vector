@@ -3,11 +3,16 @@
 
 namespace std {
 template <class T> struct vector{
+  vector();
   vector(std::initializer_list<T> initList);
 
   vector(size_t n);
   T operator[]( size_t pos ) const;
   T& operator[]( size_t pos );
   T* data() noexcept;
+  void push_back(const T&);
+  size_t size() const noexcept;
+  T* begin() noexcept;
+  T* end() noexcept;
 };
 }

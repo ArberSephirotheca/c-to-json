@@ -1,6 +1,11 @@
 #pragma once
 
 __device__ __host__ void* malloc( size_t size );
+void* calloc( size_t nmemb, size_t size );
+int posix_memalign( void** memptr, size_t alignment, size_t size );
+void* aligned_alloc( size_t alignment, size_t size );
+unsigned long strtoul(const char *nptr, char **endptr, int base);
+long strtol(const char *nptr, char **endptr, int base);
 __device__ __host__ void free( void* ptr );
 void exit( int exit_code );
 #define EXIT_SUCCESS 0

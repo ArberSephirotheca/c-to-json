@@ -1,0 +1,5 @@
+#pragma once
+namespace std {
+  template <class InputIt, class T>
+  T accumulate(InputIt first, InputIt last, T init);
+}

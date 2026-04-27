@@ -41,9 +41,9 @@ typedef short wint_t;
 #endif
 
 #ifndef size_t
-typedef unsigned int size_t;
+typedef unsigned long size_t;
 namespace std {
-typedef unsigned int size_t;
+typedef unsigned long size_t;
 }
 #endif
 
@@ -1918,5 +1918,7 @@ __host__ __device__ const char* cudaGetErrorName ( cudaError_t error );
 __host__ __device__ const char* cudaGetErrorString ( cudaError_t error );
 __host__ __device__ cudaError_t cudaGetLastError ( void );
 __host__ __device__ cudaError_t cudaPeekAtLastError ( void );
+
+#include "cuda_runtime.h"
 
 #endif /* CUDA_H */

@@ -332,6 +332,9 @@ extern __host__ __device__ double fmin(float x, double y);
 extern __host__ __device__ long double sqrtl(long double x);
 extern __host__ __device__ double lgamma(double x);
 extern __host__ __device__ float lgammaf(float x);
+/* GNU reentrant variants used by sss-cuda/gwish.cpp; not __device__. */
+extern double lgamma_r(double x, int *signp);
+extern float lgammaf_r(float x, int *signp);
 extern __host__ __device__ float cbrtf(float x);
 extern __host__ __device__ double cbrt(double x);
 extern __host__ __device__ float erfcf(float x);

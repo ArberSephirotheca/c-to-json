@@ -1,9 +1,15 @@
 #pragma once
 #include <cstddef>
+/* Real libstdc++'s <iostream> transitively pulls <string>, <vector>,
+ * and <ctype.h> via stream/locale internals. Several HeCBench files
+ * (e.g. stsg-cuda/main.cu) rely on this and don't include those
+ * explicitly. */
+#include <string>
+#include <vector>
+#include <ctype.h>
 
 namespace std {
 
-struct string;
 typedef long streamsize;
 
 struct ios_base {

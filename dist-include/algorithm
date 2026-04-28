@@ -123,44 +123,12 @@ namespace std {
 
 /* Some HeCBench programs (e.g. segsort-cuda/main.cu) call `sort` and
  * `stable_sort` unqualified on iterators that are bare `T*` — ADL
- * cannot reach `std::` from a pointer type, so we expose globals here.
- * Real libstdc++ avoids the issue because vector::iterator is a class
- * type in `std::`. */
+ * cannot reach `std::` from a pointer type, so we expose just those
+ * globals here. Real libstdc++ avoids the issue because vector::iterator
+ * is a class type in `std::`.
+ *
+ * We deliberately do NOT pull in `copy`, `move`, `find`, `transform`,
+ * etc. — those names commonly collide with user-defined CUDA kernels
+ * (e.g. matrixT-cuda's `__global__ void copy(...)`). */
 using std::sort;
 using std::stable_sort;
-using std::find;
-using std::find_if;
-using std::find_if_not;
-using std::min;
-using std::max;
-using std::min_element;
-using std::max_element;
-using std::lower_bound;
-using std::upper_bound;
-using std::binary_search;
-using std::copy;
-using std::copy_n;
-using std::copy_if;
-using std::move;
-using std::fill;
-using std::transform;
-using std::reverse;
-using std::unique;
-using std::count;
-using std::count_if;
-using std::all_of;
-using std::any_of;
-using std::none_of;
-using std::for_each;
-using std::iota;
-using std::generate;
-using std::generate_n;
-using std::replace;
-using std::replace_if;
-using std::shuffle;
-using std::swap;
-using std::remove;
-using std::remove_if;
-using std::nth_element;
-using std::partial_sort;
-using std::clamp;

@@ -90,7 +90,10 @@ namespace std {
   bool operator>(const string&, const string&);
   bool operator<=(const string&, const string&);
   bool operator>=(const string&, const string&);
-  istream& getline(std::istream& is, std::string& s, char delim = '\n');
+  /* Forward-declare to avoid a string<->iostream include cycle. */
+  struct istream;
+  struct ostream;
+  istream& getline(istream& is, string& s, char delim = '\n');
   int stoi (const string&  str, size_t* idx = 0, int base = 10);
   float stof (const string& str, size_t* idx = 0);
   double stod (const string& str, size_t* idx = 0);

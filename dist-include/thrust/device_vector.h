@@ -2,6 +2,9 @@
 #include <vector>
 
 namespace thrust {
+  template <class T> T* raw_pointer_cast(T*);
+  template <class T> T* raw_pointer_cast(const T*);
+
   template <class T>
   struct device_vector {
     typedef T* iterator;

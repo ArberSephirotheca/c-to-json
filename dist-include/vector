@@ -10,14 +10,38 @@ template <class T> struct vector{
   vector(std::initializer_list<T> initList);
 
   vector(size_t n);
+  vector(size_t n, const T& value);
+  vector(const vector&);
+  template <class It> vector(It first, It last);
   T operator[]( size_t pos ) const;
   T& operator[]( size_t pos );
   T* data() noexcept;
+  const T* data() const noexcept;
   void push_back(const T&);
+  void pop_back();
+  void clear();
+  void resize(size_t n);
+  void resize(size_t n, const T& value);
+  void reserve(size_t n);
+  bool empty() const noexcept;
   size_t size() const noexcept;
+  size_t capacity() const noexcept;
+  T& front();
+  const T& front() const;
+  T& back();
+  const T& back() const;
   T* begin() noexcept;
   T* end() noexcept;
   const_iterator begin() const noexcept;
   const_iterator end() const noexcept;
+  iterator erase(iterator pos);
+  iterator erase(iterator first, iterator last);
+  iterator insert(iterator pos, const T& value);
+  T& at(size_t pos);
+  const T& at(size_t pos) const;
+  void assign(size_t n, const T& value);
+  template <class It> void assign(It first, It last);
+  void swap(vector& other);
+  void shrink_to_fit();
 };
 }

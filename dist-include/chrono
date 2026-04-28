@@ -57,6 +57,11 @@ namespace chrono {
     static time_point now() noexcept;
   };
 
+  template <class ToDuration, class Clock, class Duration>
+  time_point<Clock, ToDuration> time_point_cast(const time_point<Clock, Duration>&);
+  template <class Rep, class Period>
+  duration<Rep, Period> time_point_cast(const duration<Rep, Period>&);
+
   high_resolution_clock operator-(high_resolution_clock, high_resolution_clock);
   system_clock operator-(system_clock, system_clock);
 // template<typename ToUnit, typename Rep, typename Period>

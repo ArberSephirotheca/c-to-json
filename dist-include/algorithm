@@ -30,6 +30,12 @@ namespace std {
   template <class C> auto end(const C& c) -> decltype(c.end());
   template <class T, size_t N> T* begin(T (&arr)[N]);
   template <class T, size_t N> T* end(T (&arr)[N]);
+
+  template <class RandomIt, class URBG>
+  void shuffle(RandomIt first, RandomIt last, URBG&& g);
+  template <class RandomIt>
+  void random_shuffle(RandomIt first, RandomIt last);
+  template <class T> void swap(T& a, T& b);
   template<class ForwardIt>
   struct __faial_minmax_pair { ForwardIt first; ForwardIt second; };
   template<class ForwardIt>

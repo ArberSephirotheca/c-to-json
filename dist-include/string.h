@@ -12,7 +12,7 @@ char *strstr(const char *haystack, const char *needle);
 size_t strlen(const char *s);
 char *strtok(char * str, const char * delim);
 char *strtok_r(char * str, const char * delim, char ** saveptr);
-void *memcpy(void * dest, const void * src, size_t n);
+__host__ __device__ void *memcpy(void * dest, const void * src, size_t n);
 int memcmp(const void *s1, const void *s2, size_t n);
 void bzero(void *s, size_t n);
 char *rindex(const char *s, int c);

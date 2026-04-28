@@ -1,18 +1,35 @@
 #pragma once
 #include <iostream>
+#include <string>
 
 namespace std {
   struct stringstream {
-    const char* str() const;
+    stringstream();
+    stringstream(const char*);
+    stringstream(const string&);
+    string str() const;
+    void str(const string&);
+    bool fail() const;
+    bool eof() const;
+    bool good() const;
+    bool bad() const;
+    void clear();
+    explicit operator bool() const;
     template <typename T> stringstream& operator<<(const T&);
+    template <typename T> stringstream& operator>>(T&);
   };
   struct ostringstream {
-    const char* str() const;
+    ostringstream();
+    string str() const;
+    void str(const string&);
     template <typename T> ostringstream& operator<<(const T&);
   };
   struct istringstream {
     istringstream();
     istringstream(const char*);
+    istringstream(const string&);
+    bool fail() const;
+    bool eof() const;
     template <typename T> istringstream& operator>>(T&);
   };
 }

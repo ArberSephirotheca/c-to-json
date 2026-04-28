@@ -47,6 +47,16 @@ namespace std {
   };
   string operator+ (const char*, const string &);
   string operator+ (const string &, const char*);
+  bool operator==(const string&, const string&);
+  bool operator==(const string&, const char*);
+  bool operator==(const char*, const string&);
+  bool operator!=(const string&, const string&);
+  bool operator!=(const string&, const char*);
+  bool operator!=(const char*, const string&);
+  bool operator<(const string&, const string&);
+  bool operator>(const string&, const string&);
+  bool operator<=(const string&, const string&);
+  bool operator>=(const string&, const string&);
   istream& getline(std::istream& is, std::string& s, char delim = '\n');
   int stoi (const string&  str, size_t* idx = 0, int base = 10);
   float stof (const string& str, size_t* idx = 0);

@@ -2,7 +2,12 @@
 
 #define CUDA_H
 #define CUDART_VERSION 11000
-#define UINT_MAX 4294967295
+#define UINT_MAX 4294967295u
+#define INT_MAX 2147483647
+#define INT_MIN (-2147483647 - 1)
+#define LONG_MAX 9223372036854775807L
+#define ULONG_MAX 18446744073709551615UL
+#define CHAR_BIT 8
 
 /* ------- */
 #define __constant__ __attribute__((constant))
@@ -525,6 +530,19 @@ __device__ int __shfl_up_sync(unsigned mask, int val, unsigned delta, int width 
 __device__ float __shfl_up_sync(unsigned mask, float val, unsigned delta, int width = 32);
 __device__ int atomicExch_system(int * address, int val);
 __device__ unsigned int atomicExch_system(unsigned int * address, unsigned int val);
+__device__ int atomicMax_system(int * address, int val);
+__device__ unsigned int atomicMax_system(unsigned int * address, unsigned int val);
+__device__ unsigned int __byte_perm(unsigned int x, unsigned int y, unsigned int s);
+__device__ int atomicMin_system(int * address, int val);
+__device__ unsigned int atomicMin_system(unsigned int * address, unsigned int val);
+__device__ int atomicCAS_system(int * address, int val, int val2);
+__device__ unsigned int atomicCAS_system(unsigned int * address, unsigned int val, unsigned int val2);
+#define cudaEventDisableTiming 0x02
+#define cudaDeviceMapHost      0x08
+#define cudaHostRegisterMapped 0x02
+#define cudaHostAllocMapped    0x02
+__host__ __device__ long lrintf(float x);
+__host__ __device__ long lrint(double x);
 extern __device__ float3 fmaxf ( float3  x, float3  y );
 __device__ __host__ double fmax ( double , double );
 

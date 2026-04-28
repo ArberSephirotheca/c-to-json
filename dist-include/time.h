@@ -2,6 +2,11 @@
 typedef long time_t;
 typedef long suseconds_t;
 
+struct timespec {
+  time_t tv_sec;
+  long tv_nsec;
+};
+
 struct timeval {
   time_t tv_sec;
   suseconds_t tv_usec;
@@ -20,3 +25,11 @@ void timersub(struct timeval *a, struct timeval *b, struct timeval *res);
 void timerclear(struct timeval *tvp);
 int timerisset(struct timeval *tvp);
 #define CLOCKS_PER_SEC ((clock_t)1000000)
+
+typedef int clockid_t;
+#define CLOCK_REALTIME             0
+#define CLOCK_MONOTONIC            1
+#define CLOCK_MONOTONIC_RAW        4
+#define CLOCK_PROCESS_CPUTIME_ID   2
+#define CLOCK_THREAD_CPUTIME_ID    3
+int clock_gettime(clockid_t clk_id, struct timespec *tp);

@@ -6,6 +6,7 @@ int posix_memalign( void** memptr, size_t alignment, size_t size );
 void* aligned_alloc( size_t alignment, size_t size );
 unsigned long strtoul(const char *nptr, char **endptr, int base);
 long strtol(const char *nptr, char **endptr, int base);
+double strtod(const char *nptr, char **endptr);
 __device__ __host__ void free( void* ptr );
 void exit( int exit_code );
 #define EXIT_SUCCESS 0

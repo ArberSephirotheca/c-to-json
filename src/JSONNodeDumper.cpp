@@ -253,6 +253,14 @@ void JSONNodeDumper::writeBareSourceLocation(SourceLocation Loc) {
     JOS.attribute("col", Presumed.getColumn());
     LastLocFilename = Presumed.getFilename();
     LastLocLine = Presumed.getLine();
+  } else {
+    // Implicit decls (e.g. std::align_val_t) have no source location, so
+    // PresumedLoc is invalid and clang's stock dumper emits an empty {}.
+    // Emit a synthetic position so downstream consumers that index by
+    // location don't trip on the empty object.
+    JOS.attribute("file", "<invalid>");
+    JOS.attribute("line", 0);
+    JOS.attribute("col", 0);
   }
 }
 

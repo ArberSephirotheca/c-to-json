@@ -11,6 +11,7 @@ int fputc(int c, FILE *stream);
 int fclose(FILE *stream);
 FILE * stderr;
 FILE * stdout;
+FILE * stdin;
 size_t getline(char ** lineptr, size_t * n, FILE * stream);
 size_t fread(void * ptr, size_t size, size_t nmemb, FILE * stream);
 size_t fwrite(const void * ptr, size_t size, size_t nmemb, FILE * stream);
@@ -25,3 +26,12 @@ int getchar(void);
 int feof(FILE *stream);
 int fgetc(FILE *stream);
 int getc(FILE *stream);
+int puts(const char *s);
+int snprintf(char *str, size_t size, const char *format, ...);
+void perror(const char *s);
+FILE *freopen(const char *filename, const char *mode, FILE *stream);
+long ftell(FILE *stream);
+void rewind(FILE *stream);
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2

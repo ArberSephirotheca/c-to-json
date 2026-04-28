@@ -1,4 +1,6 @@
 #pragma once
+#include <vector>
+
 namespace std {
 struct mt19937 {
   mt19937(int);

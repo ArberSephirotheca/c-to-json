@@ -7,6 +7,10 @@ struct timespec {
   long tv_nsec;
 };
 
+struct tm {
+  int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst;
+};
+
 struct timeval {
   time_t tv_sec;
   suseconds_t tv_usec;
@@ -33,3 +37,8 @@ typedef int clockid_t;
 #define CLOCK_PROCESS_CPUTIME_ID   2
 #define CLOCK_THREAD_CPUTIME_ID    3
 int clock_gettime(clockid_t clk_id, struct timespec *tp);
+char *ctime(const time_t *timep);
+char *ctime_r(const time_t *timep, char *buf);
+struct tm *localtime(const time_t *timep);
+struct tm *gmtime(const time_t *timep);
+size_t strftime(char *s, size_t max, const char *format, const struct tm *tm);

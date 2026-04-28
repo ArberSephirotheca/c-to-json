@@ -35,4 +35,17 @@ __host__ __device__ double ceil( double x );
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
+
+__host__ __device__ int isnan(float x);
+__host__ __device__ int isnan(double x);
+__host__ __device__ int isinf(float x);
+__host__ __device__ int isinf(double x);
+__host__ __device__ int signbit(float x);
+__host__ __device__ int signbit(double x);
+__host__ __device__ int isfinite(float x);
+__host__ __device__ int isfinite(double x);
+__host__ __device__ float nearbyint(float x);
+__host__ __device__ double nearbyint(double x);
+__host__ __device__ float round(float x);
+__host__ __device__ double round(double x);
 }

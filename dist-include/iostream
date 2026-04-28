@@ -32,6 +32,15 @@ struct ios_base {
     static constexpr openmode out = 0x3;
     static constexpr openmode trunc = 0x4;
     static constexpr openmode ate = 0x5;
+    typedef int fmtflags;
+    static constexpr fmtflags scientific = 0x10;
+    static constexpr fmtflags fixed = 0x20;
+    static constexpr fmtflags hex = 0x40;
+    static constexpr fmtflags dec = 0x80;
+    fmtflags flags() const;
+    fmtflags flags(fmtflags);
+};
+struct ios : public ios_base {
 };
 
 struct ifstream {
@@ -76,3 +85,5 @@ extern ostream cerr;
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <tuple>

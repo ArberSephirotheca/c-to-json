@@ -1,1 +1,16 @@
 #pragma once
+
+namespace std {
+namespace filesystem {
+  struct path {
+    path();
+    path(const char*);
+    const char* c_str() const;
+    path& operator/=(const path&);
+  };
+  bool exists(const path&);
+  bool create_directory(const path&);
+  bool create_directories(const path&);
+  bool remove(const path&);
+}
+}

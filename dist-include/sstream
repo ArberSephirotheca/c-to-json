@@ -6,4 +6,13 @@ namespace std {
     const char* str() const;
     template <typename T> stringstream& operator<<(const T&);
   };
+  struct ostringstream {
+    const char* str() const;
+    template <typename T> ostringstream& operator<<(const T&);
+  };
+  struct istringstream {
+    istringstream();
+    istringstream(const char*);
+    template <typename T> istringstream& operator>>(T&);
+  };
 }

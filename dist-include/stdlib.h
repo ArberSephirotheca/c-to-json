@@ -23,6 +23,14 @@ long labs( long n );
 long long llabs( long long n );
 
 void srand(unsigned int seed);
+void qsort(void *base, size_t nmemb, size_t size, int (*compar)(const void*, const void*));
+void abort(void);
+char *getenv(const char *name);
+int setenv(const char *name, const char *value, int overwrite);
+int unsetenv(const char *name);
+int system(const char *command);
+int mkstemp(char *templ);
+int atexit(void (*func)(void));
 double drand48(void);
 double erand48(unsigned short xsubi[3]);
 long int lrand48(void);

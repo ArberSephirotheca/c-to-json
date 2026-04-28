@@ -1,6 +1,28 @@
+#pragma once
+#include <limits>
+
 namespace std {
   template<class InputIt, class OutputIt, class UnaryOperation>
   OutputIt transform(InputIt first, InputIt last, OutputIt d_first, UnaryOperation unary_op);
+  template<class InputIt, class OutputIt>
+  OutputIt copy(InputIt first, InputIt last, OutputIt d_first);
+  template<class InputIt, class OutputIt>
+  OutputIt copy_n(InputIt first, size_t count, OutputIt result);
+  template<class ForwardIt, class T>
+  void fill(ForwardIt first, ForwardIt last, const T& value);
+  template<class T> const T& clamp(const T& v, const T& lo, const T& hi);
+  template<class ForwardIt, class T>
+  ForwardIt find(ForwardIt first, ForwardIt last, const T& value);
+  template<class ForwardIt>
+  ForwardIt unique(ForwardIt first, ForwardIt last);
+  template<class ForwardIt>
+  void reverse(ForwardIt first, ForwardIt last);
+  template<class ForwardIt>
+  bool is_sorted(ForwardIt first, ForwardIt last);
+  template<class ForwardIt, class T>
+  ForwardIt lower_bound(ForwardIt first, ForwardIt last, const T& value);
+  template<class ForwardIt, class T>
+  ForwardIt upper_bound(ForwardIt first, ForwardIt last, const T& value);
   template<class ForwardIt>
   struct __faial_minmax_pair { ForwardIt first; ForwardIt second; };
   template<class ForwardIt>

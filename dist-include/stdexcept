@@ -1,9 +1,33 @@
 #pragma once
 
+#include <string>
+
 namespace std {
-  class runtime_error {
+  class exception {
+  public:
+    exception() noexcept;
+    virtual ~exception() noexcept;
+    virtual const char* what() const noexcept;
+  };
+  class runtime_error : public exception {
   public:
     runtime_error(const char*);
-    const char* what() const noexcept;
+    runtime_error(const string&);
+    const char* what() const noexcept override;
+  };
+  class logic_error : public exception {
+  public:
+    logic_error(const char*);
+    logic_error(const string&);
+  };
+  class invalid_argument : public logic_error {
+  public:
+    invalid_argument(const char*);
+    invalid_argument(const string&);
+  };
+  class out_of_range : public logic_error {
+  public:
+    out_of_range(const char*);
+    out_of_range(const string&);
   };
 }

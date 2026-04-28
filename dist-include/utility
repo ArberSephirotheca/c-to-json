@@ -1,4 +1,5 @@
 #pragma once
+#include <type_traits>
 
 namespace std {
   template <class T1, class T2> struct pair {
@@ -9,4 +10,16 @@ namespace std {
   };
   template <class T1, class T2>
   pair<T1, T2> make_pair(const T1&, const T2&);
+
+  template <class... Ts> struct tuple {
+    tuple();
+    tuple(const Ts&...);
+  };
+  template <class... Ts>
+  tuple<Ts...> make_tuple(const Ts&...);
+  template <size_t I, class... Ts>
+  auto get(const tuple<Ts...>&) -> int;
+
+  template <class T> T&& move(T& a);
+  template <class T> T&& forward(typename remove_reference<T>::type& a);
 }

@@ -23,4 +23,36 @@ namespace std {
   template <> struct is_integral<unsigned int>  { static constexpr bool value = true; };
   template <> struct is_integral<long>          { static constexpr bool value = true; };
   template <> struct is_integral<unsigned long> { static constexpr bool value = true; };
+
+  template <class T, class U> struct is_same { static constexpr bool value = false; };
+  template <class T> struct is_same<T, T>     { static constexpr bool value = true;  };
+
+  template <class T> struct is_pointer        { static constexpr bool value = false; };
+  template <class T> struct is_pointer<T*>    { static constexpr bool value = true;  };
+
+  template <bool B, class T = void> struct enable_if {};
+  template <class T> struct enable_if<true, T> { typedef T type; };
+
+  template <class T> struct is_floating_point { static constexpr bool value = false; };
+  template <> struct is_floating_point<float>  { static constexpr bool value = true; };
+  template <> struct is_floating_point<double> { static constexpr bool value = true; };
+
+  template <class T> struct is_arithmetic {
+    static constexpr bool value = is_integral<T>::value || is_floating_point<T>::value;
+  };
+
+  template <bool B, class T, class F> struct conditional        { typedef T type; };
+  template <class T, class F> struct conditional<false, T, F>   { typedef F type; };
+
+  template <class T> struct decay { typedef T type; };
+
+  template <class T> struct remove_cv         { typedef T type; };
+  template <class T> struct remove_cv<const T>            { typedef T type; };
+  template <class T> struct remove_cv<volatile T>         { typedef T type; };
+  template <class T> struct remove_cv<const volatile T>   { typedef T type; };
+
+  template <class T> using remove_cv_t = typename remove_cv<T>::type;
+  template <class T> using remove_reference_t = typename remove_reference<T>::type;
+  template <class T> using remove_const_t = typename remove_const<T>::type;
+  template <bool B, class T = void> using enable_if_t = typename enable_if<B, T>::type;
 }

@@ -1055,13 +1055,15 @@ void JSONNodeDumper::VisitTemplateTemplateParmDecl(
   JOS.attribute("index", D->getIndex());
   attributeOnlyIfTrue("isParameterPack", D->isParameterPack());
 
-  if (D->hasDefaultArgument())
+  if (D->hasDefaultArgument()) {
+    const auto *From = D->getDefaultArgStorage().getInheritedFrom();
     JOS.attributeObject("defaultArg", [=] {
       Visit(D->getDefaultArgument().getArgument(),
-            D->getDefaultArgStorage().getInheritedFrom()->getSourceRange(),
-            D->getDefaultArgStorage().getInheritedFrom(),
+            From ? From->getSourceRange() : SourceRange(),
+            From,
             D->defaultArgumentWasInherited() ? "inherited from" : "previous");
     });
+  }
 }
 #if LLVM_VERSION_MAJOR >= 18
 #define LINKAGE_SPEC_LANGUAGE_IDS_C LinkageSpecLanguageIDs::C

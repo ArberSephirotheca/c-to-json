@@ -34,6 +34,10 @@ template <class T> struct vector{
   T* end() noexcept;
   const_iterator begin() const noexcept;
   const_iterator end() const noexcept;
+  const_iterator cbegin() const noexcept;
+  const_iterator cend() const noexcept;
+  T* rbegin() noexcept;
+  T* rend() noexcept;
   iterator erase(iterator pos);
   iterator erase(iterator first, iterator last);
   iterator insert(iterator pos, const T& value);

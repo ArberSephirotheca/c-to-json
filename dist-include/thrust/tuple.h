@@ -21,4 +21,5 @@ namespace thrust {
     pair(const T1&, const T2&);
   };
   template <class T1, class T2> pair<T1, T2> make_pair(const T1&, const T2&);
+  template <class... Ts> tuple<Ts&...> tie(Ts&... args);
 }

@@ -202,7 +202,6 @@ __device__ unsigned int __umulhi ( unsigned int  x, unsigned int  y );
 __host__ __device__ float erff ( float  x );
 __device__ double atan2 ( double  y, double  x );
 __device__ void sincos ( double  x, double* sptr, double* cptr );
-extern __device__ float length(float v);
 __host__ __device__ float atan2f ( float  y, float  x );
 __host__ __device__ float powf ( float  x, float  y );
 __host__ __device__ double acos ( double  x );
@@ -214,6 +213,12 @@ extern __host__ __device__ float rsqrtf(float x);
 extern __host__ __device__ double rsqrt(double x);
 extern __host__ __device__ float sqrtf(float x);
 __host__ __device__ float exp(float x);
+__host__ __device__ double exp(double x);
+__host__ __device__ double exp2(double x);
+__host__ __device__ double log2(double x);
+__host__ __device__ double log10(double x);
+__host__ __device__ double log1p(double x);
+__host__ __device__ float powf(float base, float e);
 extern __host__ __device__ float expf(float x);
 extern __device__ float __expf(float x);
 extern __host__ __device__ float exp2f(float x);
@@ -316,7 +321,15 @@ __device__ float __uint2float_rz(unsigned int x);
 __device__ double __int2double_rn(int x);
 __device__ double __uint2double_rn(unsigned int x);
 __device__ double __ll2double_rn(long long x);
+__device__ double __ll2double_rd(long long x);
+__device__ double __ll2double_ru(long long x);
+__device__ double __ll2double_rz(long long x);
 __device__ double __ull2double_rn(unsigned long long x);
+__device__ double __ull2double_rd(unsigned long long x);
+__device__ double __ull2double_ru(unsigned long long x);
+__device__ double __ull2double_rz(unsigned long long x);
+__device__ double __uint_as_double(unsigned int x);
+__device__ unsigned int __double_as_uint(double x);
 __device__ unsigned int __float2uint_rd(float x);
 __device__ unsigned int __float2uint_ru(float x);
 __device__ unsigned int __float2uint_rn(float x);
@@ -403,6 +416,31 @@ __device__ unsigned int __vsetne2(unsigned int a, unsigned int b);
 __device__ unsigned int __vsetne4(unsigned int a, unsigned int b);
 __device__ unsigned int __vsadu2(unsigned int a, unsigned int b);
 __device__ unsigned int __vsadu4(unsigned int a, unsigned int b);
+__device__ unsigned int __viaddmax_s16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __viaddmax_s16x2_relu(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __viaddmax_u16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __viaddmin_s16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __viaddmin_u16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimax3_s16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimax3_u16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimin3_s16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimin3_u16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __viaddmax_s32(int a, int b, int c);
+__device__ unsigned int __viaddmax_u32(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __viaddmin_s32(int a, int b, int c);
+__device__ unsigned int __viaddmin_u32(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __vimax3_s32(int a, int b, int c);
+__device__ unsigned int __vimax3_u32(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __vimin3_s32(int a, int b, int c);
+__device__ unsigned int __vimin3_u32(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __viaddmax_s32_relu(int a, int b, int c);
+__device__ int __viaddmin_s32_relu(int a, int b, int c);
+__device__ unsigned int __viaddmin_s16x2_relu(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __viaddmax_s16x2_relu_(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __vimax_s32_relu(int a, int b);
+__device__ int __vimin_s32_relu(int a, int b);
+__device__ unsigned int __vibmax_s32(int a, int b, bool *p);
+__device__ unsigned int __vibmin_s32(int a, int b, bool *p);
 __device__ unsigned int __vhaddu2(unsigned int a, unsigned int b);
 __device__ unsigned int __vhaddu4(unsigned int a, unsigned int b);
 __device__ unsigned int __vneg2(unsigned int a);
@@ -451,7 +489,6 @@ __device__ unsigned int __vmaxs4(unsigned int a, unsigned int b);
 #endif
 
 /* cuda_vectors.h */
-extern __device__ float clamp(float f, float a, float b);
 
 /* INTEGER INTRINSICS */
 extern __device__ int __clz(int x);
@@ -492,25 +529,13 @@ typedef unsigned long int uint64_t;
   { \
     return { x, y }; \
   } \
-  __host__ __device__ static __inline__ NAME##2 make_##NAME##2(TYPE x) \
-  { \
-    return make_##NAME##2(x, x); \
-  } \
   __host__ __device__ static __inline__ NAME##3 make_##NAME##3(TYPE x, TYPE y, TYPE z) \
   { \
     return { x, y, z }; \
   } \
-  __host__ __device__ static __inline__ NAME##3 make_##NAME##3(TYPE x) \
-  { \
-    return make_##NAME##3(x, x, x); \
-  } \
   __host__ __device__ static __inline__ NAME##4 make_##NAME##4(TYPE x, TYPE y, TYPE z, TYPE w) \
   { \
     return { x, y, z, w }; \
-  } \
-  __device__ static __inline__ NAME##4 make_##NAME##4(TYPE x) \
-  { \
-    return make_##NAME##4(x, x, x, x); \
   }
 
 __MAKE_VECTOR_OPERATIONS(signed char,char)
@@ -556,33 +581,112 @@ __MAKE_VECTOR_OPERATIONS(double,double)
     return make_##TYPE##4(a.x, a.y, a.z, w); \
   }
 
-__MAKE_VECTOR_FROM_SIMILAR(float,0.0f)
-__MAKE_VECTOR_FROM_SIMILAR(int,0)
-__MAKE_VECTOR_FROM_SIMILAR(uint,0)
+__host__ __device__ float2 make_float2(float3 a);
+__host__ __device__ float3 make_float3(float2 a);
+__host__ __device__ float3 make_float3(float2 a, float s);
+__host__ __device__ float3 make_float3(float4 a);
+__host__ __device__ float4 make_float4(float3 a);
+__host__ __device__ float4 make_float4(float3 a, float w);
+__host__ __device__ int2 make_int2(int3 a);
+__host__ __device__ int3 make_int3(int2 a);
+__host__ __device__ int3 make_int3(int2 a, int s);
+__host__ __device__ int3 make_int3(int4 a);
+__host__ __device__ int4 make_int4(int3 a);
+__host__ __device__ int4 make_int4(int3 a, int w);
+__host__ __device__ uint2 make_uint2(uint3 a);
+__host__ __device__ uint3 make_uint3(uint2 a);
+__host__ __device__ uint3 make_uint3(uint2 a, unsigned int s);
+__host__ __device__ uint3 make_uint3(uint4 a);
+__host__ __device__ uint4 make_uint4(uint3 a);
+__host__ __device__ uint4 make_uint4(uint3 a, unsigned int w);
 
-#undef __MAKE_VECTOR_FROM_SIMILAR
+__host__ __device__ float2 make_float2(int2 a);
+__host__ __device__ float3 make_float3(int3 a);
+__host__ __device__ float4 make_float4(int4 a);
+__host__ __device__ float2 make_float2(uint2 a);
+__host__ __device__ float3 make_float3(uint3 a);
+__host__ __device__ float4 make_float4(uint4 a);
+__host__ __device__ int2 make_int2(uint2 a);
+__host__ __device__ int3 make_int3(uint3 a);
+__host__ __device__ int4 make_int4(uint4 a);
+__host__ __device__ int2 make_int2(float2 a);
+__host__ __device__ int3 make_int3(float3 a);
+__host__ __device__ int4 make_int4(float4 a);
+__host__ __device__ uint2 make_uint2(int2 a);
+__host__ __device__ uint3 make_uint3(int3 a);
+__host__ __device__ uint4 make_uint4(int4 a);
 
-#define __MAKE_CONVERT(TYPE_TO,TYPE_FROM) \
-  __host__ __device__ static __inline__ TYPE_TO##2 make_##TYPE_TO##2(TYPE_FROM##2 a) \
-  { \
-    return make_##TYPE_TO##2(TYPE_TO(a.x), TYPE_TO(a.y)); \
-  } \
-  __host__ __device__ static __inline__ TYPE_TO##3 make_##TYPE_TO##3(TYPE_FROM##3 a) \
-  { \
-    return make_##TYPE_TO##3(TYPE_TO(a.x), TYPE_TO(a.y), TYPE_TO(a.z)); \
-  } \
-  __host__ __device__ static __inline__ TYPE_TO##4 make_##TYPE_TO##4(TYPE_FROM##4 a) \
-  { \
-    return make_##TYPE_TO##4(TYPE_TO(a.x), TYPE_TO(a.y), TYPE_TO(a.z), TYPE_TO(a.w)); \
-  }
+__host__ __device__ float2 make_float2(float s);
+__host__ __device__ float3 make_float3(float s);
+__host__ __device__ float4 make_float4(float s);
+__host__ __device__ int2 make_int2(int s);
+__host__ __device__ int3 make_int3(int s);
+__host__ __device__ int4 make_int4(int s);
+__host__ __device__ uint2 make_uint2(unsigned int s);
+__host__ __device__ uint3 make_uint3(unsigned int s);
+__host__ __device__ uint4 make_uint4(unsigned int s);
 
-__MAKE_CONVERT(float,int)
-__MAKE_CONVERT(float,uint)
-__MAKE_CONVERT(int,uint)
-__MAKE_CONVERT(int,float)
-__MAKE_CONVERT(uint,int)
+__host__ __device__ float3 operator/(float3 b, float a);
+__host__ __device__ float4 operator/(float4 b, float a);
+__host__ __device__ float3 operator/(float3 a, float3 b);
+__host__ __device__ float4 operator/(float4 a, float4 b);
+__host__ __device__ float2 operator/(float2 a, float2 b);
+__host__ __device__ float2 operator/(float2 a, float b);
 
-#undef __MAKE_CONVERT
+__host__ __device__ float4 operator*(float4 b, float a);
+__host__ __device__ float3 operator*(float3 b, float a);
+__host__ __device__ float2 operator*(float2 b, float a);
+__host__ __device__ float4 operator*(float a, float4 b);
+__host__ __device__ float3 operator*(float a, float3 b);
+__host__ __device__ float2 operator*(float a, float2 b);
+__host__ __device__ float4 operator*(float4 a, float4 b);
+__host__ __device__ float3 operator*(float3 a, float3 b);
+__host__ __device__ float2 operator*(float2 a, float2 b);
+
+__host__ __device__ float4 operator+(float4 a, float4 b);
+__host__ __device__ float3 operator+(float3 a, float3 b);
+__host__ __device__ float2 operator+(float2 a, float2 b);
+__host__ __device__ int3 operator+(int3 a, int3 b);
+__host__ __device__ int2 operator+(int2 a, int2 b);
+__host__ __device__ int4 operator+(int4 a, int4 b);
+__host__ __device__ float3 operator+(float3 a, float b);
+__host__ __device__ float4 operator+(float4 a, float b);
+
+__host__ __device__ float4 operator-(float4 a, float4 b);
+__host__ __device__ float3 operator-(float3 a, float3 b);
+__host__ __device__ float2 operator-(float2 a, float2 b);
+__host__ __device__ int3 operator-(int3 a, int3 b);
+__host__ __device__ float3 operator-(float3 a, float b);
+__host__ __device__ float4 operator-(float4 a, float b);
+__host__ __device__ float3 operator-(float3 a);
+__host__ __device__ float4 operator-(float4 a);
+
+__host__ __device__ void operator*=(float4 &a, float b);
+__host__ __device__ void operator*=(float3 &a, float b);
+__host__ __device__ void operator*=(float2 &a, float b);
+__host__ __device__ void operator*=(float4 &a, float4 b);
+__host__ __device__ void operator*=(float3 &a, float3 b);
+__host__ __device__ void operator*=(float2 &a, float2 b);
+
+__host__ __device__ void operator+=(float4 &a, float b);
+__host__ __device__ void operator+=(float3 &a, float b);
+__host__ __device__ void operator+=(float2 &a, float b);
+__host__ __device__ void operator+=(float4 &a, float4 b);
+__host__ __device__ void operator+=(float3 &a, float3 b);
+__host__ __device__ void operator+=(float2 &a, float2 b);
+
+__host__ __device__ void operator-=(float4 &a, float b);
+__host__ __device__ void operator-=(float3 &a, float b);
+__host__ __device__ void operator-=(float2 &a, float b);
+__host__ __device__ void operator-=(float4 &a, float4 b);
+__host__ __device__ void operator-=(float3 &a, float3 b);
+__host__ __device__ void operator-=(float2 &a, float2 b);
+
+__host__ __device__ void operator/=(float4 &a, float b);
+__host__ __device__ void operator/=(float3 &a, float b);
+
+__host__ __device__ bool operator==(float3 a, float3 b);
+__host__ __device__ bool operator==(float4 a, float4 b);
 
 
 struct dim3 {
@@ -617,36 +721,77 @@ template <class T> __host__ __device__ const T& min (const T& a, const T& b) {
 }
 }
 
-extern __device__ __host__ float  max(float  a, float  b);
+__host__ __device__ float  max(float  a, float  b);
 extern __device__ float1 max(float1 a, float1 b);
 extern __device__ float2 max(float2 a, float2 b);
 extern __device__ float3 max(float3 a, float3 b);
 extern __device__ float4 max(float4 a, float4 b);
+__host__ __device__ int max(int a, int b);
+__host__ __device__ unsigned int max(unsigned int a, unsigned int b);
+__host__ __device__ long max(long a, long b);
+__host__ __device__ unsigned long max(unsigned long a, unsigned long b);
+__host__ __device__ long long max(long long a, long long b);
+__host__ __device__ unsigned long long max(unsigned long long a, unsigned long long b);
 
 __host__ __device__ int min(int a, int b);
-extern __device__ float  min(float  a, float  b);
+__host__ __device__ unsigned int min(unsigned int a, unsigned int b);
+__host__ __device__ long min(long a, long b);
+__host__ __device__ unsigned long min(unsigned long a, unsigned long b);
+__host__ __device__ long long min(long long a, long long b);
+__host__ __device__ unsigned long long min(unsigned long long a, unsigned long long b);
+__host__ __device__ unsigned long min(unsigned long a, int b);
+__host__ __device__ unsigned long min(int a, unsigned long b);
+__host__ __device__ float  min(float  a, float  b);
 extern __device__ float1 min(float1 a, float1 b);
 extern __device__ float2 min(float2 a, float2 b);
 extern __device__ float3 min(float3 a, float3 b);
 extern __device__ float4 min(float4 a, float4 b);
 
-extern __device__ float  lerp(float a, float b, float w);
-extern __device__ float1 lerp(float1 a, float1 b, float1 w);
-extern __device__ float2 lerp(float2 a, float2 b, float2 w);
-extern __device__ float3 lerp(float3 a, float3 b, float3 w);
-extern __device__ float4 lerp(float4 a, float4 b, float4 w);
-
-extern __device__ float1 lerp(float1 a, float1 b, float w);
-extern __device__ float2 lerp(float2 a, float2 b, float w);
-extern __device__ float3 lerp(float3 a, float3 b, float w);
-extern __device__ float4 lerp(float4 a, float4 b, float w);
 
 
 extern __host__ __device__ float fminf ( float  x, float  y );
-extern __device__ float3 fminf ( float3  x, float3  y );
+extern __host__ __device__ float3 fminf ( float3 x, float3 y );
+extern __host__ __device__ float2 fminf ( float2 x, float2 y );
+extern __host__ __device__ float4 fminf ( float4 x, float4 y );
 extern __host__ __device__ float fmaxf ( float  x, float  y );
+extern __host__ __device__ float3 fmaxf ( float3 x, float3 y );
+extern __host__ __device__ float2 fmaxf ( float2 x, float2 y );
+extern __host__ __device__ float4 fmaxf ( float4 x, float4 y );
+
+extern __host__ __device__ float clamp(float f, float a, float b);
+extern __host__ __device__ int clamp(int f, int a, int b);
+extern __host__ __device__ float2 clamp(float2 f, float2 a, float2 b);
+extern __host__ __device__ float3 clamp(float3 f, float3 a, float3 b);
+extern __host__ __device__ float4 clamp(float4 f, float4 a, float4 b);
+
+extern __host__ __device__ float saturate(float x);
+extern __host__ __device__ float2 saturate(float2 x);
+extern __host__ __device__ float3 saturate(float3 x);
+extern __host__ __device__ float4 saturate(float4 x);
+
+extern __host__ __device__ float lerp(float a, float b, float w);
+extern __host__ __device__ float2 lerp(float2 a, float2 b, float w);
+extern __host__ __device__ float3 lerp(float3 a, float3 b, float w);
+extern __host__ __device__ float4 lerp(float4 a, float4 b, float w);
+
+extern __host__ __device__ float dot(float  a, float  b);
+extern __host__ __device__ float dot(float2 a, float2 b);
+extern __host__ __device__ float dot(float3 a, float3 b);
+extern __host__ __device__ float dot(float4 a, float4 b);
+
+extern __host__ __device__ float length(float v);
+extern __host__ __device__ float length(float2 v);
+extern __host__ __device__ float length(float3 v);
+extern __host__ __device__ float length(float4 v);
+
+extern __host__ __device__ float3 cross(float3 a, float3 b);
+extern __host__ __device__ float3 normalize(float3 v);
+extern __host__ __device__ float4 normalize(float4 v);
+extern __host__ __device__ float2 normalize(float2 v);
 __host__ __device__ float coshf(float x);
+__host__ __device__ double cosh(double x);
 __host__ __device__ float sinhf(float x);
+__host__ __device__ double sinh(double x);
 __host__ __device__ float roundf(float x);
 __device__ double __drcp_rn(double x);
 __device__ unsigned int __float_as_uint(float x);
@@ -679,18 +824,11 @@ __device__ unsigned int atomicCAS_system(unsigned int * address, unsigned int va
 #define cudaStreamDefault      0x00
 __host__ __device__ long lrintf(float x);
 __host__ __device__ long lrint(double x);
-extern __device__ float3 fmaxf ( float3  x, float3  y );
 
 __host__ __device__ float fabs(float v);
 __host__ __device__ float2 fabs(float2 v);
 __host__ __device__ float3 fabs(float3 v);
 __host__ __device__ float4 fabs(float4 v);
-
-extern __device__ float  saturate(float x);
-extern __device__ float1 saturate(float1 x);
-extern __device__ float2 saturate(float2 x);
-extern __device__ float3 saturate(float3 x);
-extern __device__ float4 saturate(float4 x);
 
 #define __saturatef saturate
 
@@ -707,11 +845,14 @@ __device__ long long __shfl_down_sync(unsigned mask, long long var, int delta, i
 __device__ unsigned long long __shfl_down_sync(unsigned mask, unsigned long long var, int delta, int width=warpSize);
 __device__ float __shfl_down_sync(unsigned mask, float var, int delta, int width=warpSize);
 __device__ double __shfl_down_sync(unsigned mask, double var, int delta, int width=warpSize);
+__device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
 __device__ unsigned int __shfl_sync(unsigned mask, unsigned int val, int src_line, int width=warpSize);
 __device__ float __shfl_sync(unsigned mask, float val, int src_line, int width=warpSize);
 __device__ double __shfl_sync(unsigned mask, double val, int src_line, int width=warpSize);
 __device__ long long __shfl_sync(unsigned mask, long long val, int src_line, int width=warpSize);
 __device__ unsigned long long __shfl_sync(unsigned mask, unsigned long long val, int src_line, int width=warpSize);
+__device__ short __shfl_sync(unsigned mask, short val, int src_line, int width=warpSize);
+__device__ unsigned short __shfl_sync(unsigned mask, unsigned short val, int src_line, int width=warpSize);
 extern __device__ void __syncthreads(void);
 extern __device__ int __syncthreads_count(int predicate);
 extern __device__ int __syncthreads_and(int predicate);
@@ -774,6 +915,16 @@ __device__ bool __heq(half a, half b);
 __device__ half2 __hgt2(half2 a, half2 b);
 __device__ half2 __hlt2(half2 a, half2 b);
 __device__ half2 __heq2(half2 a, half2 b);
+__device__ half __hneg(half a);
+__device__ half2 __hneg2(half2 a);
+__device__ half hexp(half a);
+__device__ half2 h2exp(half2 a);
+__device__ half hlog(half a);
+__device__ half2 h2log(half2 a);
+__device__ half hsqrt(half a);
+__device__ half2 h2sqrt(half2 a);
+__device__ half hrsqrt(half a);
+__device__ half2 h2rsqrt(half2 a);
 
 __device__ int __double2hiint(double x);
 __device__ int __double2loint(double x);
@@ -807,7 +958,12 @@ __device__ float __shfl_xor_sync<float>(unsigned mask, float var, int delta, int
 template <>
 __device__ half __shfl_xor_sync<half>(unsigned mask, float var, int delta, int width);
 
+__device__ int __shfl_xor_sync(unsigned mask, int var, int laneMask, int width=warpSize);
 __device__ unsigned int __shfl_xor_sync(unsigned mask, unsigned int var, int laneMask, int width=warpSize);
+__device__ float __shfl_xor_sync(unsigned mask, float var, int laneMask, int width=warpSize);
+__device__ double __shfl_xor_sync(unsigned mask, double var, int laneMask, int width=warpSize);
+__device__ long long __shfl_xor_sync(unsigned mask, long long var, int laneMask, int width=warpSize);
+__device__ unsigned long long __shfl_xor_sync(unsigned mask, unsigned long long var, int laneMask, int width=warpSize);
 
 
 extern __device__ int atomicInc(int * address, int val);
@@ -885,9 +1041,6 @@ __device__ unsigned int atomicExch_block(unsigned int * address, unsigned int va
 __device__ int atomicSub(int * address, int val);
 __device__ unsigned int atomicSub(unsigned int * address, unsigned int val);
 
-extern __device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
-extern __device__ int __shfl_down_sync(unsigned mask, int var, unsigned detla, 
-                     int width=warpSize);
 __device__ int __all_sync(unsigned mask, int predicate);
 __device__ int __any_sync(unsigned mask, int predicate);
 __device__ unsigned __ballot_sync(unsigned mask, int predicate);
@@ -2148,5 +2301,94 @@ __host__ __device__ cudaError_t cudaGetLastError ( void );
 __host__ __device__ cudaError_t cudaPeekAtLastError ( void );
 
 #include "cuda_runtime.h"
+
+namespace std {
+  using ::exp;
+  using ::expf;
+  using ::log;
+  using ::logf;
+  using ::log2;
+  using ::log2f;
+  using ::log10;
+  using ::log10f;
+  using ::log1p;
+  using ::pow;
+  using ::powf;
+  using ::sqrt;
+  using ::sqrtf;
+  using ::sqrtl;
+  using ::cbrt;
+  using ::cbrtf;
+  using ::fabs;
+  using ::fabsf;
+  using ::fabsl;
+  using ::fmod;
+  using ::fmodf;
+  using ::sin;
+  using ::sinf;
+  using ::cos;
+  using ::cosf;
+  using ::tan;
+  using ::tanf;
+  using ::asin;
+  using ::asinf;
+  using ::acos;
+  using ::acosf;
+  using ::atan;
+  using ::atanf;
+  using ::atan2;
+  using ::atan2f;
+  using ::sinh;
+  using ::sinhf;
+  using ::cosh;
+  using ::coshf;
+  using ::tanh;
+  using ::tanhf;
+  using ::ceil;
+  using ::ceilf;
+  using ::floor;
+  using ::floorf;
+  using ::fmax;
+  using ::fmaxf;
+  using ::fmin;
+  using ::fminf;
+  using ::round;
+  using ::roundf;
+  using ::lround;
+  using ::lroundf;
+  using ::trunc;
+  using ::truncf;
+  using ::rint;
+  using ::rintf;
+  using ::nearbyint;
+  using ::nearbyintf;
+  using ::isnan;
+  using ::isinf;
+  using ::isfinite;
+  using ::signbit;
+  using ::abs;
+  using ::labs;
+  using ::llabs;
+  using ::frexp;
+  using ::frexpf;
+  using ::ldexp;
+  using ::ldexpf;
+  using ::expm1;
+  using ::expm1f;
+  using ::erf;
+  using ::erff;
+  using ::erfc;
+  using ::erfcf;
+  using ::lgamma;
+  using ::lgammaf;
+  using ::hypot;
+  using ::hypotf;
+  using ::sinpi;
+  using ::sinpif;
+  using ::cospi;
+  using ::cospif;
+  using ::remainder;
+  using ::remainderf;
+}
 
 #endif /* CUDA_H */

@@ -1,1 +1,47 @@
 #pragma once
+
+namespace std {
+  template <class T> struct plus      { T operator()(const T&, const T&) const; };
+  template <class T> struct minus     { T operator()(const T&, const T&) const; };
+  template <class T> struct multiplies{ T operator()(const T&, const T&) const; };
+  template <class T> struct divides   { T operator()(const T&, const T&) const; };
+  template <class T> struct modulus   { T operator()(const T&, const T&) const; };
+  template <class T> struct negate    { T operator()(const T&) const; };
+  template <class T = void> struct equal_to  { bool operator()(const T&, const T&) const; };
+  template <class T = void> struct not_equal_to { bool operator()(const T&, const T&) const; };
+  template <class T = void> struct less      { bool operator()(const T&, const T&) const; };
+  template <class T = void> struct greater   { bool operator()(const T&, const T&) const; };
+  template <class T = void> struct less_equal { bool operator()(const T&, const T&) const; };
+  template <class T = void> struct greater_equal { bool operator()(const T&, const T&) const; };
+
+  template <class Sig> struct function;
+  template <class R, class... Args>
+  struct function<R(Args...)> {
+    function();
+    function(R (*f)(Args...));
+    template <class F> function(F f);
+    R operator()(Args... args) const;
+    explicit operator bool() const;
+  };
+
+  template <class R, class... Args>
+  struct __reference_wrapper_dummy {};
+
+  template <class T>
+  struct reference_wrapper {
+    reference_wrapper(T&);
+    operator T&() const;
+    T& get() const;
+  };
+  template <class T> reference_wrapper<T> ref(T&);
+  template <class T> reference_wrapper<const T> cref(const T&);
+
+  template <class T> struct hash;
+
+  namespace placeholders {
+    extern int _1, _2, _3, _4, _5, _6, _7, _8, _9;
+  }
+
+  template <class F, class... BoundArgs>
+  auto bind(F&& f, BoundArgs&&... args) -> int;
+}

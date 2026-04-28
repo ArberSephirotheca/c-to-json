@@ -63,6 +63,44 @@ public:
 namespace internal {
 }
 
+class DeviceScan {
+public:
+    template <typename It1, typename It2>
+    static __host__ cudaError_t ExclusiveSum(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int num_items);
+    template <typename It1, typename It2>
+    static __host__ cudaError_t InclusiveSum(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int num_items);
+    template <typename It1, typename It2, typename Op, typename T>
+    static __host__ cudaError_t ExclusiveScan(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, Op op, T init, int num_items);
+};
+
+class DeviceReduce {
+public:
+    template <typename It1, typename It2, typename Op, typename T>
+    static __host__ cudaError_t Reduce(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int num_items, Op op, T init);
+    template <typename It1, typename It2>
+    static __host__ cudaError_t Sum(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int num_items);
+    template <typename It1, typename It2>
+    static __host__ cudaError_t Min(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int num_items);
+    template <typename It1, typename It2>
+    static __host__ cudaError_t Max(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int num_items);
+};
+
+class DeviceRadixSort {
+public:
+    template <typename Key, typename Val>
+    static __host__ cudaError_t SortPairs(void* d_temp_storage, size_t& temp_storage_bytes, const Key* d_keys_in, Key* d_keys_out, const Val* d_values_in, Val* d_values_out, int num_items);
+    template <typename Key>
+    static __host__ cudaError_t SortKeys(void* d_temp_storage, size_t& temp_storage_bytes, const Key* d_keys_in, Key* d_keys_out, int num_items);
+};
+
+class DeviceSelect {
+public:
+    template <typename It1, typename It2, typename It3>
+    static __host__ cudaError_t Flagged(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_flags, It3 d_out, int* d_num_selected_out, int num_items);
+    template <typename It1, typename It2, typename Pred>
+    static __host__ cudaError_t If(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int* d_num_selected_out, int num_items, Pred select_op);
+};
+
 template <typename T, int BLOCK_DIM_X, int BLOCK_DIM_Y = 1, int BLOCK_DIM_Z = 1, typename BlockReduceAlgorithm = BLOCK_REDUCE_RAKING>
 class BlockReduce {
 public:

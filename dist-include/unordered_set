@@ -1,1 +1,21 @@
 #pragma once
+
+namespace std {
+  template <class T, class Hash = void, class Eq = void> struct unordered_set {
+    typedef T* iterator;
+    typedef const T* const_iterator;
+    unordered_set();
+    void insert(const T&);
+    bool empty() const;
+    size_t size() const;
+    void clear();
+    size_t count(const T&) const;
+    iterator find(const T&);
+    const_iterator find(const T&) const;
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+    size_t erase(const T&);
+  };
+}

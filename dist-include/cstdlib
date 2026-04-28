@@ -1,8 +1,32 @@
 #pragma once
+#include <stdlib.h>
+
 namespace std {
-template<typename T>
-constexpr T&& forward(T & arg) noexcept
-{
-  return static_cast<T&&>(arg);
-}
+  using ::malloc;
+  using ::free;
+  using ::calloc;
+  using ::aligned_alloc;
+  using ::exit;
+  using ::abort;
+  using ::atoi;
+  using ::atol;
+  using ::atoll;
+  using ::atof;
+  using ::strtol;
+  using ::strtoul;
+  using ::strtod;
+  using ::rand;
+  using ::srand;
+  using ::abs;
+  using ::labs;
+  using ::llabs;
+  using ::getenv;
+  using ::system;
+  using ::qsort;
+
+  template<typename T>
+  constexpr T&& forward(T & arg) noexcept
+  {
+    return static_cast<T&&>(arg);
+  }
 }

@@ -1,16 +1,28 @@
 #pragma once
 #include <iostream>
+#include <string>
 
 namespace std {
-  struct fstream {
+  struct fstream : public istream {
     fstream();
     fstream(const char *filename, ios_base::openmode mode = ios_base::in);
+    fstream(const string &filename, ios_base::openmode mode = ios_base::in);
     void open(const char *filename, ios_base::openmode mode = ios_base::in);
+    void open(const string &filename, ios_base::openmode mode = ios_base::in);
     bool is_open() const;
     void close();
     bool eof() const;
+    bool good() const;
+    bool fail() const;
+    void clear();
     explicit operator bool() const;
+    fstream& ignore(streamsize count = 1);
     template <typename T> fstream& operator<<(const T&);
     template <typename T> fstream& operator>>(T&);
+    fstream& read(char* s, streamsize count);
+    fstream& write(const char* s, streamsize count);
+    streamsize gcount() const;
+    void seekg(streamsize off, int dir = 0);
+    streamsize tellg();
   };
 }

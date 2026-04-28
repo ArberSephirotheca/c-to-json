@@ -1,11 +1,37 @@
 #pragma once
+#include <cstddef>
 
 namespace std {
 
 struct string;
 typedef long streamsize;
 
-struct ostream {
+struct ios_base {
+    typedef int openmode;
+    static constexpr openmode app = 0x0;
+    static constexpr openmode binary = 0x1;
+    static constexpr openmode in = 0x2;
+    static constexpr openmode out = 0x3;
+    static constexpr openmode trunc = 0x4;
+    static constexpr openmode ate = 0x5;
+    typedef int seekdir;
+    static constexpr seekdir beg = 0;
+    static constexpr seekdir cur = 1;
+    static constexpr seekdir end = 2;
+    typedef int fmtflags;
+    static constexpr fmtflags scientific = 0x10;
+    static constexpr fmtflags fixed = 0x20;
+    static constexpr fmtflags hex = 0x40;
+    static constexpr fmtflags dec = 0x80;
+    fmtflags flags() const;
+    fmtflags flags(fmtflags);
+    fmtflags setf(fmtflags);
+    fmtflags unsetf(fmtflags);
+};
+struct ios : public ios_base {
+};
+
+struct ostream : public ios_base {
     streamsize precision() const;
     streamsize precision(streamsize);
     streamsize width() const;
@@ -18,39 +44,21 @@ struct ostream {
     ostream& put(char c);
 };
 
-
-struct istream {
+struct istream : public ios_base {
     template <typename T> istream& operator>>(T&);
     streamsize gcount() const;
     bool eof() const;
     bool good() const;
     bool fail() const;
+    void clear();
     explicit operator bool() const;
     istream& read(char *s, streamsize n);
+    istream& ignore(streamsize count = 1);
     int get();
     istream& get(char& c);
     istream& getline(char* s, streamsize count);
     void seekg(streamsize off, int dir = 0);
     streamsize tellg();
-};
-
-struct ios_base {
-    typedef int openmode;
-    static constexpr openmode app = 0x0;
-    static constexpr openmode binary = 0x1;
-    static constexpr openmode in = 0x2;
-    static constexpr openmode out = 0x3;
-    static constexpr openmode trunc = 0x4;
-    static constexpr openmode ate = 0x5;
-    typedef int fmtflags;
-    static constexpr fmtflags scientific = 0x10;
-    static constexpr fmtflags fixed = 0x20;
-    static constexpr fmtflags hex = 0x40;
-    static constexpr fmtflags dec = 0x80;
-    fmtflags flags() const;
-    fmtflags flags(fmtflags);
-};
-struct ios : public ios_base {
 };
 
 struct ifstream : public istream {
@@ -73,7 +81,7 @@ struct ifstream : public istream {
     streamsize tellg();
 };
 
-struct ofstream {
+struct ofstream : public ostream {
     ofstream();
     ofstream(const char *filename, ios_base::openmode mode = ios_base::out);
     ofstream(const string &filename, ios_base::openmode mode = ios_base::out);
@@ -112,3 +120,5 @@ extern ostream cerr;
 #include <tuple>
 #include <algorithm>
 #include <new>
+#include <iterator>
+#include <functional>

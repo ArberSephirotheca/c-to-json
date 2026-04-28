@@ -1,49 +1,6 @@
 #pragma once
 #include <math.h>
-namespace std {
-__host__ __device__ float pow ( float base, float exp );
-__host__ __device__ float exp ( float base);
-__host__ __device__ int abs(int num);
-__host__ __device__ int       abs( int n );
-__host__ __device__ long      abs( long n );
-__host__ __device__ long long abs( long long n );
-__host__ __device__ double       abs( double n );
-__host__ __device__ float abs( float n );
-__host__ __device__ long       labs( long n );
-__host__ __device__ long long llabs( long long n );
 
-__host__ __device__ double sqrt ( int arg );
-__host__ __device__ float       sqrt ( float arg );
-__host__ __device__ double      sqrt ( double arg );
-__host__ __device__ long double sqrt ( long double arg );
-
-
-__host__ __device__ float  fabs( float n );
-__host__ __device__ double fabs( double n );
-__host__ __device__ long double fabs( long double n );
-
-__host__ __device__ float  log( float x );
-__host__ __device__ double log( double x );
-__host__ __device__ float  sin( float x );
-__host__ __device__ double sin( double x );
-__host__ __device__ float  cos( float x );
-__host__ __device__ double cos( double x );
-__host__ __device__ float  ceil( float x );
-__host__ __device__ double ceil( double x );
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
-
-__host__ __device__ int isnan(float x);
-__host__ __device__ int isnan(double x);
-__host__ __device__ int isinf(float x);
-__host__ __device__ int isinf(double x);
-__host__ __device__ int signbit(float x);
-__host__ __device__ int signbit(double x);
-__host__ __device__ int isfinite(float x);
-__host__ __device__ int isfinite(double x);
-__host__ __device__ float nearbyint(float x);
-__host__ __device__ double nearbyint(double x);
-__host__ __device__ float round(float x);
-__host__ __device__ double round(double x);
-}

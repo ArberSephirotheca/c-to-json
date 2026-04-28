@@ -30,4 +30,29 @@ namespace std {
     out_of_range(const char*);
     out_of_range(const string&);
   };
+  class overflow_error : public runtime_error {
+  public:
+    overflow_error(const char*);
+    overflow_error(const string&);
+  };
+  class underflow_error : public runtime_error {
+  public:
+    underflow_error(const char*);
+    underflow_error(const string&);
+  };
+  class range_error : public runtime_error {
+  public:
+    range_error(const char*);
+    range_error(const string&);
+  };
+  class length_error : public logic_error {
+  public:
+    length_error(const char*);
+    length_error(const string&);
+  };
+  class domain_error : public logic_error {
+  public:
+    domain_error(const char*);
+    domain_error(const string&);
+  };
 }

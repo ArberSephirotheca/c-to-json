@@ -7,16 +7,24 @@ namespace std {
     T2 second;
     pair();
     pair(const T1&, const T2&);
+    template <class U1, class U2> pair(const pair<U1, U2>&);
+    template <class U1, class U2> pair(pair<U1, U2>&&);
+    pair& operator=(const pair&);
+    template <class U1, class U2> pair& operator=(const pair<U1, U2>&);
   };
   template <class T1, class T2>
   pair<T1, T2> make_pair(const T1&, const T2&);
+  template <class T1, class T2>
+  pair<T1, T2> make_pair(T1&&, T2&&);
 
   template <class... Ts> struct tuple {
-    tuple();
-    tuple(const Ts&...);
+    __host__ __device__ tuple() {}
+    template <class... Us> __host__ __device__ explicit tuple(const Us&...) {}
   };
   template <class... Ts>
   tuple<Ts...> make_tuple(const Ts&...);
+  template <class... Ts>
+  tuple<Ts&...> forward_as_tuple(Ts&&... args);
   template <size_t I, class... Ts>
   auto get(const tuple<Ts...>&) -> int;
 
@@ -33,6 +41,15 @@ namespace std {
   template <class T> T&& forward(typename remove_reference<T>::type& a);
 
   template <class... Ts> tuple<Ts&...> tie(Ts&... args);
+
+  struct piecewise_construct_t {};
+  constexpr piecewise_construct_t piecewise_construct{};
+
+  template <class T> typename remove_reference<T>::type&& declval() noexcept;
+
+  template <class T> struct hash {
+    size_t operator()(const T&) const noexcept;
+  };
 
   template <size_t... I> struct index_sequence {};
   template <size_t N> struct make_index_sequence {};

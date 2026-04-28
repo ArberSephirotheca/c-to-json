@@ -1,0 +1,24 @@
+#pragma once
+#include <utility>
+
+namespace std {
+  template <class K, class V, class Hash = void, class Eq = void> struct unordered_map {
+    typedef pair<const K, V> value_type;
+    typedef value_type* iterator;
+    typedef const value_type* const_iterator;
+    unordered_map();
+    V& operator[](const K&);
+    bool empty() const;
+    size_t size() const;
+    void clear();
+    size_t count(const K&) const;
+    iterator find(const K&);
+    const_iterator find(const K&) const;
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+    pair<iterator, bool> insert(const value_type&);
+    size_t erase(const K&);
+  };
+}

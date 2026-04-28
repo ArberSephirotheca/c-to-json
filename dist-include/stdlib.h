@@ -13,6 +13,7 @@ void exit( int exit_code );
 #define EXIT_FAILURE 255
 int rand();
 long random(void);
+void srandom(unsigned int seed);
 #define RAND_MAX 32767
 double atof(const char *nptr);
 int atoi(const char *nptr);

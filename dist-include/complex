@@ -24,4 +24,20 @@ namespace std {
   template <class T> T arg(const complex<T>&);
   template <class T> T norm(const complex<T>&);
   template <class T> complex<T> conj(const complex<T>&);
+  template <class T> T real(const complex<T>&);
+  template <class T> T imag(const complex<T>&);
+  template <class T> complex<T> exp(const complex<T>&);
+  template <class T> complex<T> log(const complex<T>&);
+  template <class T> complex<T> log10(const complex<T>&);
+  template <class T> complex<T> sqrt(const complex<T>&);
+  template <class T> complex<T> sin(const complex<T>&);
+  template <class T> complex<T> cos(const complex<T>&);
+  template <class T> complex<T> tan(const complex<T>&);
+  template <class T> complex<T> sinh(const complex<T>&);
+  template <class T> complex<T> cosh(const complex<T>&);
+  template <class T> complex<T> tanh(const complex<T>&);
+  template <class T> complex<T> pow(const complex<T>&, const T&);
+  template <class T> complex<T> pow(const complex<T>&, const complex<T>&);
+  template <class T> complex<T> polar(const T&, const T& = 0);
+  template <class T> complex<T> proj(const complex<T>&);
 }

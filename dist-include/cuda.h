@@ -240,7 +240,57 @@ extern __host__ __device__ float atanf(float x);
 
 /* C-2 */
 extern __device__ float __fdividef(float x, float y);
-extern __device__ double round(double x);
+extern __device__ float fdividef(float x, float y);
+extern __device__ float __fdiv_rn(float x, float y);
+extern __device__ float __fdiv_rd(float x, float y);
+extern __device__ float __fdiv_ru(float x, float y);
+extern __device__ float __fdiv_rz(float x, float y);
+extern __device__ double __ddiv_rn(double x, double y);
+extern __device__ double __ddiv_rd(double x, double y);
+extern __device__ double __ddiv_ru(double x, double y);
+extern __device__ double __ddiv_rz(double x, double y);
+extern __device__ float __frcp_rn(float x);
+extern __device__ float __frcp_rd(float x);
+extern __device__ float __frcp_ru(float x);
+extern __device__ float __frcp_rz(float x);
+extern __device__ double __drcp_rn(double x);
+extern __device__ double __drcp_rd(double x);
+extern __device__ double __drcp_ru(double x);
+extern __device__ double __drcp_rz(double x);
+extern __device__ float __frsqrt_rn(float x);
+extern __device__ double __dsqrt_rn(double x);
+extern __device__ double __dsqrt_rd(double x);
+extern __device__ double __dsqrt_ru(double x);
+extern __device__ double __dsqrt_rz(double x);
+extern __device__ float __fsqrt_rn(float x);
+extern __device__ float __fsqrt_rd(float x);
+extern __device__ float __fsqrt_ru(float x);
+extern __device__ float __fsqrt_rz(float x);
+extern __device__ float __fmul_rn(float x, float y);
+extern __device__ float __fmul_rd(float x, float y);
+extern __device__ float __fmul_ru(float x, float y);
+extern __device__ float __fmul_rz(float x, float y);
+extern __device__ float __fadd_rn(float x, float y);
+extern __device__ float __fadd_rd(float x, float y);
+extern __device__ float __fadd_ru(float x, float y);
+extern __device__ float __fadd_rz(float x, float y);
+extern __device__ float __fsub_rn(float x, float y);
+extern __device__ float __fsub_rd(float x, float y);
+extern __device__ float __fsub_ru(float x, float y);
+extern __device__ float __fsub_rz(float x, float y);
+extern __device__ double __dmul_rn(double x, double y);
+extern __device__ double __dadd_rn(double x, double y);
+extern __device__ double __dsub_rn(double x, double y);
+extern __device__ float __fmaf_rn(float x, float y, float z);
+extern __device__ float __fmaf_rd(float x, float y, float z);
+extern __device__ float __fmaf_ru(float x, float y, float z);
+extern __device__ float __fmaf_rz(float x, float y, float z);
+extern __device__ double __fma_rn(double x, double y, double z);
+extern __device__ double __fma_rd(double x, double y, double z);
+extern __device__ double __fma_ru(double x, double y, double z);
+extern __device__ double __fma_rz(double x, double y, double z);
+extern __host__ __device__ double round(double x);
+extern __host__ __device__ float roundf(float x);
 extern __host__ __device__ double floor(double x);
 extern __host__ __device__ float ceilf(float x);
 extern __host__ __device__ float floorf(float x);
@@ -441,6 +491,50 @@ __device__ int __vimax_s32_relu(int a, int b);
 __device__ int __vimin_s32_relu(int a, int b);
 __device__ unsigned int __vibmax_s32(int a, int b, bool *p);
 __device__ unsigned int __vibmin_s32(int a, int b, bool *p);
+__device__ unsigned int __vibmax_u32(unsigned int a, unsigned int b, bool *p);
+__device__ unsigned int __vibmin_u32(unsigned int a, unsigned int b, bool *p);
+__device__ unsigned int __vibmax_s16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
+__device__ unsigned int __vibmin_s16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
+__device__ unsigned int __vibmax_u16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
+__device__ unsigned int __vibmin_u16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
+__device__ unsigned int __vimax_s16x2_relu(unsigned int a, unsigned int b);
+__device__ unsigned int __vimin_s16x2_relu(unsigned int a, unsigned int b);
+__device__ int __vimax3_s32(int a, int b, int c);
+__device__ int __vimin3_s32(int a, int b, int c);
+__device__ unsigned int __vimax3_u32(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimin3_u32(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimax3_s16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimin3_s16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimax3_u16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimin3_u16x2(unsigned int a, unsigned int b, unsigned int c);
+__device__ int __vimax3_s32_relu(int a, int b, int c);
+__device__ int __vimin3_s32_relu(int a, int b, int c);
+__device__ unsigned int __vimax3_s16x2_relu(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vimin3_s16x2_relu(unsigned int a, unsigned int b, unsigned int c);
+__device__ unsigned int __vsads2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsads4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsadu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsadu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgeu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgeu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetges2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetges4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgtu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgtu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgts2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgts4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetleu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetleu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetles2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetles4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetltu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetltu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetlts2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetlts4(unsigned int a, unsigned int b);
+__device__ unsigned int __vseteq2(unsigned int a, unsigned int b);
+__device__ unsigned int __vseteq4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetne2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetne4(unsigned int a, unsigned int b);
 __device__ unsigned int __vhaddu2(unsigned int a, unsigned int b);
 __device__ unsigned int __vhaddu4(unsigned int a, unsigned int b);
 __device__ unsigned int __vneg2(unsigned int a);
@@ -588,105 +682,18 @@ __host__ __device__ float3 make_float3(float4 a);
 __host__ __device__ float4 make_float4(float3 a);
 __host__ __device__ float4 make_float4(float3 a, float w);
 __host__ __device__ int2 make_int2(int3 a);
-__host__ __device__ int3 make_int3(int2 a);
-__host__ __device__ int3 make_int3(int2 a, int s);
-__host__ __device__ int3 make_int3(int4 a);
-__host__ __device__ int4 make_int4(int3 a);
-__host__ __device__ int4 make_int4(int3 a, int w);
-__host__ __device__ uint2 make_uint2(uint3 a);
-__host__ __device__ uint3 make_uint3(uint2 a);
-__host__ __device__ uint3 make_uint3(uint2 a, unsigned int s);
-__host__ __device__ uint3 make_uint3(uint4 a);
-__host__ __device__ uint4 make_uint4(uint3 a);
-__host__ __device__ uint4 make_uint4(uint3 a, unsigned int w);
+/* The broadcast (single-arg) and inter-vector conversion forms of
+ * make_xN are NOT in real cuda.h — they live in helper_math.h. Many
+ * projects supply their own (e.g. radixsort-cuda/Scan.h has
+ * `__device__ uint4 make_uint4(uint s)`) and clash with our
+ * `__host__ __device__` versions. See helper_math.h stub. */
 
-__host__ __device__ float2 make_float2(int2 a);
-__host__ __device__ float3 make_float3(int3 a);
-__host__ __device__ float4 make_float4(int4 a);
-__host__ __device__ float2 make_float2(uint2 a);
-__host__ __device__ float3 make_float3(uint3 a);
-__host__ __device__ float4 make_float4(uint4 a);
-__host__ __device__ int2 make_int2(uint2 a);
-__host__ __device__ int3 make_int3(uint3 a);
-__host__ __device__ int4 make_int4(uint4 a);
-__host__ __device__ int2 make_int2(float2 a);
-__host__ __device__ int3 make_int3(float3 a);
-__host__ __device__ int4 make_int4(float4 a);
-__host__ __device__ uint2 make_uint2(int2 a);
-__host__ __device__ uint3 make_uint3(int3 a);
-__host__ __device__ uint4 make_uint4(int4 a);
-
-__host__ __device__ float2 make_float2(float s);
-__host__ __device__ float3 make_float3(float s);
-__host__ __device__ float4 make_float4(float s);
-__host__ __device__ int2 make_int2(int s);
-__host__ __device__ int3 make_int3(int s);
-__host__ __device__ int4 make_int4(int s);
-__host__ __device__ uint2 make_uint2(unsigned int s);
-__host__ __device__ uint3 make_uint3(unsigned int s);
-__host__ __device__ uint4 make_uint4(unsigned int s);
-
-__host__ __device__ float3 operator/(float3 b, float a);
-__host__ __device__ float4 operator/(float4 b, float a);
-__host__ __device__ float3 operator/(float3 a, float3 b);
-__host__ __device__ float4 operator/(float4 a, float4 b);
-__host__ __device__ float2 operator/(float2 a, float2 b);
-__host__ __device__ float2 operator/(float2 a, float b);
-
-__host__ __device__ float4 operator*(float4 b, float a);
-__host__ __device__ float3 operator*(float3 b, float a);
-__host__ __device__ float2 operator*(float2 b, float a);
-__host__ __device__ float4 operator*(float a, float4 b);
-__host__ __device__ float3 operator*(float a, float3 b);
-__host__ __device__ float2 operator*(float a, float2 b);
-__host__ __device__ float4 operator*(float4 a, float4 b);
-__host__ __device__ float3 operator*(float3 a, float3 b);
-__host__ __device__ float2 operator*(float2 a, float2 b);
-
-__host__ __device__ float4 operator+(float4 a, float4 b);
-__host__ __device__ float3 operator+(float3 a, float3 b);
-__host__ __device__ float2 operator+(float2 a, float2 b);
-__host__ __device__ int3 operator+(int3 a, int3 b);
-__host__ __device__ int2 operator+(int2 a, int2 b);
-__host__ __device__ int4 operator+(int4 a, int4 b);
-__host__ __device__ float3 operator+(float3 a, float b);
-__host__ __device__ float4 operator+(float4 a, float b);
-
-__host__ __device__ float4 operator-(float4 a, float4 b);
-__host__ __device__ float3 operator-(float3 a, float3 b);
-__host__ __device__ float2 operator-(float2 a, float2 b);
-__host__ __device__ int3 operator-(int3 a, int3 b);
-__host__ __device__ float3 operator-(float3 a, float b);
-__host__ __device__ float4 operator-(float4 a, float b);
-__host__ __device__ float3 operator-(float3 a);
-__host__ __device__ float4 operator-(float4 a);
-
-__host__ __device__ void operator*=(float4 &a, float b);
-__host__ __device__ void operator*=(float3 &a, float b);
-__host__ __device__ void operator*=(float2 &a, float b);
-__host__ __device__ void operator*=(float4 &a, float4 b);
-__host__ __device__ void operator*=(float3 &a, float3 b);
-__host__ __device__ void operator*=(float2 &a, float2 b);
-
-__host__ __device__ void operator+=(float4 &a, float b);
-__host__ __device__ void operator+=(float3 &a, float b);
-__host__ __device__ void operator+=(float2 &a, float b);
-__host__ __device__ void operator+=(float4 &a, float4 b);
-__host__ __device__ void operator+=(float3 &a, float3 b);
-__host__ __device__ void operator+=(float2 &a, float2 b);
-
-__host__ __device__ void operator-=(float4 &a, float b);
-__host__ __device__ void operator-=(float3 &a, float b);
-__host__ __device__ void operator-=(float2 &a, float b);
-__host__ __device__ void operator-=(float4 &a, float4 b);
-__host__ __device__ void operator-=(float3 &a, float3 b);
-__host__ __device__ void operator-=(float2 &a, float2 b);
-
-__host__ __device__ void operator/=(float4 &a, float b);
-__host__ __device__ void operator/=(float3 &a, float b);
-
-__host__ __device__ bool operator==(float3 a, float3 b);
-__host__ __device__ bool operator==(float4 a, float4 b);
+/* Note: real cuda.h does NOT supply arithmetic operators on float2/3/4 etc.
+ * Those live in helper_math.h (a CUDA Sample) and are typically defined
+ * locally by individual projects. Supplying them here causes ambiguous-
+ * overload errors when projects define their own (e.g. lr-cuda/kernel.h,
+ * dpid-cuda/kernels.cu). Files that need these without a local definition
+ * will need to #include "helper_math.h" — see the stub at this same path. */
 
 
 struct dim3 {
@@ -696,6 +703,8 @@ struct dim3 {
     unsigned int y = 1,
     unsigned int z = 1
   ) : x(x), y(y), z(z) {}
+  __host__ __device__ dim3(uint3 v) : x(v.x), y(v.y), z(v.z) {}
+  __host__ __device__ operator uint3() const { uint3 r = {x, y, z}; return r; }
 };
 
 struct __attribute__((device_builtin)) dim4 {
@@ -713,15 +722,16 @@ __host__ __device__ dim4(
 
 
 namespace std {
-template <class T> __host__ __device__ const T& max (const T& a, const T& b) {
+template <class T> constexpr __host__ __device__ const T& max (const T& a, const T& b) {
   return (a<b)?b:a;
 }
-template <class T> __host__ __device__ const T& min (const T& a, const T& b) {
+template <class T> constexpr __host__ __device__ const T& min (const T& a, const T& b) {
   return (a<b)?a:b;
 }
 }
 
 __host__ __device__ float  max(float  a, float  b);
+__host__ __device__ double max(double a, double b);
 extern __device__ float1 max(float1 a, float1 b);
 extern __device__ float2 max(float2 a, float2 b);
 extern __device__ float3 max(float3 a, float3 b);
@@ -742,6 +752,7 @@ __host__ __device__ unsigned long long min(unsigned long long a, unsigned long l
 __host__ __device__ unsigned long min(unsigned long a, int b);
 __host__ __device__ unsigned long min(int a, unsigned long b);
 __host__ __device__ float  min(float  a, float  b);
+__host__ __device__ double min(double a, double b);
 extern __device__ float1 min(float1 a, float1 b);
 extern __device__ float2 min(float2 a, float2 b);
 extern __device__ float3 min(float3 a, float3 b);
@@ -764,25 +775,14 @@ extern __host__ __device__ float2 clamp(float2 f, float2 a, float2 b);
 extern __host__ __device__ float3 clamp(float3 f, float3 a, float3 b);
 extern __host__ __device__ float4 clamp(float4 f, float4 a, float4 b);
 
+/* lerp, dot, length, saturate are NOT in real cuda.h — they live in
+ * helper_math.h. Projects often define their own (e.g. perlin-cuda
+ * has `__device__ float lerp(...)`). Supplying ours conflicts. See
+ * helper_math.h stub for declarations. */
 extern __host__ __device__ float saturate(float x);
 extern __host__ __device__ float2 saturate(float2 x);
 extern __host__ __device__ float3 saturate(float3 x);
 extern __host__ __device__ float4 saturate(float4 x);
-
-extern __host__ __device__ float lerp(float a, float b, float w);
-extern __host__ __device__ float2 lerp(float2 a, float2 b, float w);
-extern __host__ __device__ float3 lerp(float3 a, float3 b, float w);
-extern __host__ __device__ float4 lerp(float4 a, float4 b, float w);
-
-extern __host__ __device__ float dot(float  a, float  b);
-extern __host__ __device__ float dot(float2 a, float2 b);
-extern __host__ __device__ float dot(float3 a, float3 b);
-extern __host__ __device__ float dot(float4 a, float4 b);
-
-extern __host__ __device__ float length(float v);
-extern __host__ __device__ float length(float2 v);
-extern __host__ __device__ float length(float3 v);
-extern __host__ __device__ float length(float4 v);
 
 extern __host__ __device__ float3 cross(float3 a, float3 b);
 extern __host__ __device__ float3 normalize(float3 v);
@@ -799,6 +799,8 @@ __host__ __device__ double normcdf(double x);
 __host__ __device__ float normcdff(float x);
 __device__ int __shfl_up_sync(unsigned mask, int val, unsigned delta, int width = 32);
 __device__ unsigned int __shfl_up_sync(unsigned mask, unsigned int val, unsigned delta, int width = 32);
+__device__ long __shfl_up_sync(unsigned mask, long val, unsigned delta, int width = 32);
+__device__ unsigned long __shfl_up_sync(unsigned mask, unsigned long val, unsigned delta, int width = 32);
 __device__ long long __shfl_up_sync(unsigned mask, long long val, unsigned delta, int width = 32);
 __device__ unsigned long long __shfl_up_sync(unsigned mask, unsigned long long val, unsigned delta, int width = 32);
 __device__ float __shfl_up_sync(unsigned mask, float val, unsigned delta, int width = 32);
@@ -839,18 +841,39 @@ __device__ dim3 extern const gridDim;
 __device__ int extern const warpSize;
 
 __device__ int __shfl_down(int var, unsigned int delta, int width=warpSize);
+__device__ unsigned int __shfl_down(unsigned int var, unsigned int delta, int width=warpSize);
+__device__ float __shfl_down(float var, unsigned int delta, int width=warpSize);
+__device__ double __shfl_down(double var, unsigned int delta, int width=warpSize);
+__device__ long long __shfl_down(long long var, unsigned int delta, int width=warpSize);
+__device__ int __shfl(int var, int srcLane, int width=warpSize);
+__device__ unsigned int __shfl(unsigned int var, int srcLane, int width=warpSize);
+__device__ float __shfl(float var, int srcLane, int width=warpSize);
+__device__ double __shfl(double var, int srcLane, int width=warpSize);
+__device__ int __shfl_up(int var, unsigned int delta, int width=warpSize);
+__device__ unsigned int __shfl_up(unsigned int var, unsigned int delta, int width=warpSize);
+__device__ float __shfl_up(float var, unsigned int delta, int width=warpSize);
+__device__ double __shfl_up(double var, unsigned int delta, int width=warpSize);
+__device__ int __shfl_xor(int var, int laneMask, int width=warpSize);
+__device__ unsigned int __shfl_xor(unsigned int var, int laneMask, int width=warpSize);
+__device__ float __shfl_xor(float var, int laneMask, int width=warpSize);
 __device__ int __shfl_down_sync(unsigned mask, int var, int delta, int width=warpSize);
 __device__ unsigned int __shfl_down_sync(unsigned mask, unsigned int var, int delta, int width=warpSize);
+__device__ long __shfl_down_sync(unsigned mask, long var, int delta, int width=warpSize);
+__device__ unsigned long __shfl_down_sync(unsigned mask, unsigned long var, int delta, int width=warpSize);
 __device__ long long __shfl_down_sync(unsigned mask, long long var, int delta, int width=warpSize);
 __device__ unsigned long long __shfl_down_sync(unsigned mask, unsigned long long var, int delta, int width=warpSize);
 __device__ float __shfl_down_sync(unsigned mask, float var, int delta, int width=warpSize);
 __device__ double __shfl_down_sync(unsigned mask, double var, int delta, int width=warpSize);
+__device__ short __shfl_down_sync(unsigned mask, short var, int delta, int width=warpSize);
+__device__ unsigned short __shfl_down_sync(unsigned mask, unsigned short var, int delta, int width=warpSize);
 __device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
 __device__ unsigned int __shfl_sync(unsigned mask, unsigned int val, int src_line, int width=warpSize);
 __device__ float __shfl_sync(unsigned mask, float val, int src_line, int width=warpSize);
 __device__ double __shfl_sync(unsigned mask, double val, int src_line, int width=warpSize);
 __device__ long long __shfl_sync(unsigned mask, long long val, int src_line, int width=warpSize);
 __device__ unsigned long long __shfl_sync(unsigned mask, unsigned long long val, int src_line, int width=warpSize);
+__device__ long __shfl_sync(unsigned mask, long val, int src_line, int width=warpSize);
+__device__ unsigned long __shfl_sync(unsigned mask, unsigned long val, int src_line, int width=warpSize);
 __device__ short __shfl_sync(unsigned mask, short val, int src_line, int width=warpSize);
 __device__ unsigned short __shfl_sync(unsigned mask, unsigned short val, int src_line, int width=warpSize);
 extern __device__ void __syncthreads(void);
@@ -862,17 +885,75 @@ __device__ void __threadfence();
 __device__ void __threadfence_system();
 __device__ void __threadfence_block();
 
-typedef float __half;
+/* `__half` is a distinct 16-bit type (NOT just float).
+ * Defining it as `typedef float __half` causes redefinition errors in
+ * benchmarks that specialize templates on both `__half` and `float`
+ * (e.g. reverse2D-cuda's `struct IOType<__half, N>` vs `IOType<float, N>`). */
+typedef struct __half_t {
+    unsigned short __raw;
+    /* Default ctor is trivial (= default) so `__shared__ __half_t arr[N]`
+     * passes clang's "initialization not supported for __shared__"
+     * check (f16sp-cuda/main.cu, reverse2D-cuda/main.cu, etc.). */
+    __host__ __device__ __half_t() = default;
+    __host__ __device__ __half_t(float);
+    __host__ __device__ __half_t(int);
+    __host__ __device__ __half_t(unsigned int);
+    __host__ __device__ __half_t(long);
+    __host__ __device__ __half_t(unsigned long);
+    __host__ __device__ __half_t(long long);
+    __host__ __device__ __half_t(unsigned long long);
+    __host__ __device__ __half_t(short);
+    __host__ __device__ __half_t(unsigned short);
+    __host__ __device__ __half_t(double);
+    __host__ __device__ operator float() const;
+    __host__ __device__ operator double() const;
+    __host__ __device__ operator int() const;
+    __host__ __device__ operator unsigned int() const;
+    __host__ __device__ operator short() const;
+    __host__ __device__ operator unsigned short() const;
+    __host__ __device__ operator long() const;
+    __host__ __device__ operator unsigned long() const;
+    __host__ __device__ operator long long() const;
+    __host__ __device__ operator unsigned long long() const;
+    __host__ __device__ operator signed char() const;
+    __host__ __device__ operator unsigned char() const;
+    __host__ __device__ operator char() const;
+    __host__ __device__ operator bool() const;
+} __half;
+__host__ __device__ __half operator+(__half, __half);
+__host__ __device__ __half operator-(__half, __half);
+__host__ __device__ __half operator*(__half, __half);
+__host__ __device__ __half operator/(__half, __half);
+__host__ __device__ __half operator-(__half);
+__host__ __device__ bool operator==(__half, __half);
+__host__ __device__ bool operator!=(__half, __half);
+__host__ __device__ bool operator<(__half, __half);
+__host__ __device__ bool operator>(__half, __half);
+__host__ __device__ bool operator<=(__half, __half);
+__host__ __device__ bool operator>=(__half, __half);
+__host__ __device__ __half& operator+=(__half&, __half);
+__host__ __device__ __half& operator-=(__half&, __half);
+__host__ __device__ __half& operator*=(__half&, __half);
+__host__ __device__ __half& operator/=(__half&, __half);
+
 typedef struct __half2
 {
     __half x, y;
-    __host__ __device__ __half2();
+    /* Default ctor is trivial — see __half_t above. */
+    __host__ __device__ __half2() = default;
     __host__ __device__ __half2(__half, __half);
 } __half2;
 __host__ __device__ __half2 operator-(__half2, __half2);
 __host__ __device__ __half2 operator+(__half2, __half2);
 __host__ __device__ __half2 operator*(__half2, __half2);
 __host__ __device__ __half2 operator/(__half2, __half2);
+__host__ __device__ __half2 operator-(__half2);
+__host__ __device__ __half2& operator+=(__half2&, __half2);
+__host__ __device__ __half2& operator-=(__half2&, __half2);
+__host__ __device__ __half2& operator*=(__half2&, __half2);
+__host__ __device__ __half2& operator/=(__half2&, __half2);
+__host__ __device__ bool operator==(__half2, __half2);
+__host__ __device__ bool operator!=(__half2, __half2);
 
 typedef __half half;
 typedef __half2 half2;
@@ -941,10 +1022,16 @@ __device__ unsigned int __vsub2(unsigned int a, unsigned int b);
 __device__ unsigned int __vadd4(unsigned int a, unsigned int b);
 __device__ unsigned int __vsub4(unsigned int a, unsigned int b);
 
-typedef unsigned short __nv_bfloat16;
-typedef struct __nv_bfloat162_t {
-    __nv_bfloat16 x, y;
-} __nv_bfloat162;
+/* __nv_bfloat16 / __nv_bfloat162 — forward declared here, defined in
+ * <cuda_bf16.h>. Originally declared as `typedef unsigned short` but
+ * that conflicts with the struct definition in cuda_bf16.h that some
+ * benchmarks need (e.g. addBiasResidualLayerNorm-cuda includes both).
+ * Forward struct decls are compatible with both no-include and
+ * full-include scenarios. */
+struct __nv_bfloat16_t;
+typedef struct __nv_bfloat16_t __nv_bfloat16;
+struct __nv_bfloat162_t;
+typedef struct __nv_bfloat162_t __nv_bfloat162;
 
 template <typename T>
 __device__ T __shfl_xor_sync(unsigned mask, float var, int delta, int width=warpSize);
@@ -962,6 +1049,8 @@ __device__ int __shfl_xor_sync(unsigned mask, int var, int laneMask, int width=w
 __device__ unsigned int __shfl_xor_sync(unsigned mask, unsigned int var, int laneMask, int width=warpSize);
 __device__ float __shfl_xor_sync(unsigned mask, float var, int laneMask, int width=warpSize);
 __device__ double __shfl_xor_sync(unsigned mask, double var, int laneMask, int width=warpSize);
+__device__ long __shfl_xor_sync(unsigned mask, long var, int laneMask, int width=warpSize);
+__device__ unsigned long __shfl_xor_sync(unsigned mask, unsigned long var, int laneMask, int width=warpSize);
 __device__ long long __shfl_xor_sync(unsigned mask, long long var, int laneMask, int width=warpSize);
 __device__ unsigned long long __shfl_xor_sync(unsigned mask, unsigned long long var, int laneMask, int width=warpSize);
 
@@ -1026,6 +1115,11 @@ extern __device__ unsigned int atomicXor_system(unsigned int * address, unsigned
 extern __device__ int atomicMin(int * address, int val);
 extern __device__ unsigned int atomicMin(unsigned int * address, unsigned int val);
 extern __device__ int atomicMax(int * address, int val);
+extern __device__ unsigned int atomicMax(unsigned int * address, unsigned int val);
+extern __device__ float atomicMin(float * address, float val);
+extern __device__ float atomicMax(float * address, float val);
+extern __device__ double atomicMin(double * address, double val);
+extern __device__ double atomicMax(double * address, double val);
 
 __device__ int atomicExch(int * address, int val);
 __device__ unsigned int atomicExch(unsigned int * address, unsigned int val);
@@ -1652,8 +1746,16 @@ __host__ int cudaConfigureCall(dim3 gridSize, dim3 blockSize, size_t sharedSize 
 struct cudaExtent { size_t depth; size_t height; size_t width;};
 typedef struct cudaExtent cudaExtent;
 
-struct cudaPitched {size_t  pitch; void* ptr; size_t  xsize; size_t  ysize;};
-typedef cudaPitched* cudaPitchedPtr;
+/* `cudaPitchedPtr` is a STRUCT in the CUDA runtime API (not a pointer
+ * to one). Benchmarks expect `obj.ptr` member access, not `obj->ptr`.
+ * The original `typedef cudaPitched* cudaPitchedPtr` was incorrect. */
+struct cudaPitched {
+  void *ptr;
+  size_t pitch;
+  size_t xsize;
+  size_t ysize;
+};
+typedef struct cudaPitched cudaPitchedPtr;
 extern __host__ cudaError_t cudaMemset (void* devPtr, int  value, size_t count);
 __device__ int printf(const char* format, ...);
 
@@ -1860,8 +1962,8 @@ struct cudaMemLocation location;
 };
 /* group__CUDART__MEMORY__POOLS.html */
 __host__ cudaError_t cudaFreeAsync ( void* devPtr, cudaStream_t hStream );
-__host__ cudaError_t cudaMallocAsync ( void** devPtr, size_t size, cudaStream_t hStream );
-__host__ cudaError_t cudaMallocFromPoolAsync ( void** ptr, size_t size, cudaMemPool_t memPool, cudaStream_t stream );
+__host__ cudaError_t cudaMallocAsync ( void* devPtr, size_t size, cudaStream_t hStream );
+__host__ cudaError_t cudaMallocFromPoolAsync ( void* ptr, size_t size, cudaMemPool_t memPool, cudaStream_t stream );
 __host__ cudaError_t cudaMemPoolCreate ( cudaMemPool_t* memPool, const cudaMemPoolProps* poolProps );
 __host__ cudaError_t cudaMemPoolDestroy ( cudaMemPool_t memPool );
 __host__ cudaError_t cudaMemPoolExportPointer ( cudaMemPoolPtrExportData* exportData, void* ptr );

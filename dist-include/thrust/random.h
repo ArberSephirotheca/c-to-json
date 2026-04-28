@@ -8,10 +8,13 @@ namespace thrust {
     void seed(unsigned int);
   };
   struct default_random_engine {
-    default_random_engine();
-    default_random_engine(int);
-    unsigned int operator()();
-    void seed(unsigned int);
+    __host__ __device__ default_random_engine();
+    __host__ __device__ default_random_engine(unsigned int);
+    __host__ __device__ default_random_engine(unsigned long);
+    __host__ __device__ default_random_engine(int);
+    __host__ __device__ unsigned int operator()();
+    __host__ __device__ void seed(unsigned int);
+    __host__ __device__ void discard(unsigned long long);
   };
   template <class T>
   struct uniform_real_distribution {

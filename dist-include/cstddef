@@ -4,5 +4,9 @@ namespace std {
   typedef decltype(nullptr) nullptr_t;
   typedef unsigned long size_t;
   typedef long ptrdiff_t;
-  typedef unsigned char byte;
+  /* C++17 `std::byte` is `enum class byte : unsigned char` — NOT a
+   * typedef. `typedef unsigned char byte` would conflict with the
+   * libstdc++ system header (e.g. when a benchmark includes <stack>
+   * or <deque> which transitively pulls bits/cpp_type_traits.h). */
+  enum class byte : unsigned char {};
 }

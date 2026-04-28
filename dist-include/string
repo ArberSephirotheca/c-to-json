@@ -19,12 +19,15 @@ namespace std {
   struct string {
     typedef char* iterator;
     typedef const char* const_iterator;
+    typedef size_t size_type;
+    typedef char value_type;
     string();
     string(const char*);
     string(const char*, size_t n);
     string(const string&);
     string(size_t n, char c);
     string(const string& other, size_t pos, size_t count = npos);
+    template <class It> string(It first, It last);
     size_t length() const;
     size_t size() const;
     bool empty() const;
@@ -54,6 +57,19 @@ namespace std {
     size_t find_last_of(char, size_t pos = npos) const noexcept;
     string& erase(size_t pos = 0, size_t count = npos);
     size_t find(const string&, size_t pos = npos) const noexcept;
+    size_t find(char, size_t pos = 0) const noexcept;
+    size_t find(const char*, size_t pos = 0) const noexcept;
+    size_t rfind(const string&, size_t pos = npos) const noexcept;
+    size_t rfind(char, size_t pos = npos) const noexcept;
+    size_t rfind(const char*, size_t pos = npos) const noexcept;
+    size_t find_first_of(const string&, size_t pos = 0) const noexcept;
+    size_t find_first_of(char, size_t pos = 0) const noexcept;
+    size_t find_first_of(const char*, size_t pos = 0) const noexcept;
+    size_t find_last_of(const string&, size_t pos = npos) const noexcept;
+    size_t find_first_not_of(const string&, size_t pos = 0) const noexcept;
+    size_t find_first_not_of(char, size_t pos = 0) const noexcept;
+    size_t find_last_not_of(const string&, size_t pos = npos) const noexcept;
+    size_t find_last_not_of(char, size_t pos = npos) const noexcept;
     static constexpr size_t npos = -1;
     string& replace(size_t pos, size_t count, const std::string& str);
     string& append(const string& str, size_t pos=0, size_t count=npos);

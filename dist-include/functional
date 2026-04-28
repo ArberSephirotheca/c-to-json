@@ -17,9 +17,9 @@ namespace std {
   template <class Sig> struct function;
   template <class R, class... Args>
   struct function<R(Args...)> {
-    function();
-    function(R (*f)(Args...));
-    template <class F> function(F f);
+    function() {}
+    function(R (*f)(Args...)) {}
+    template <class F> function(F f) {}
     R operator()(Args... args) const;
     explicit operator bool() const;
   };
@@ -43,5 +43,5 @@ namespace std {
   }
 
   template <class F, class... BoundArgs>
-  auto bind(F&& f, BoundArgs&&... args) -> int;
+  inline auto bind(F&& f, BoundArgs&&... args) -> int { return 0; }
 }

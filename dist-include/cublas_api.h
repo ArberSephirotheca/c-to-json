@@ -37,9 +37,104 @@ typedef enum cublasComputeType_t {
   CUBLAS_COMPUTE_32I_PEDANTIC = 73,  /* signed 32-bit int - pedantic */
 } cublasComputeType_t;
 
+typedef enum cublasOperation_t {
+    CUBLAS_OP_N = 0,
+    CUBLAS_OP_T = 1,
+    CUBLAS_OP_C = 2,
+    CUBLAS_OP_HERMITAN = 2,
+    CUBLAS_OP_CONJG = 3,
+} cublasOperation_t;
+
+typedef enum cublasFillMode_t {
+    CUBLAS_FILL_MODE_LOWER = 0,
+    CUBLAS_FILL_MODE_UPPER = 1,
+    CUBLAS_FILL_MODE_FULL = 2,
+} cublasFillMode_t;
+
+typedef enum cublasDiagType_t {
+    CUBLAS_DIAG_NON_UNIT = 0,
+    CUBLAS_DIAG_UNIT = 1,
+} cublasDiagType_t;
+
+typedef enum cublasSideMode_t {
+    CUBLAS_SIDE_LEFT = 0,
+    CUBLAS_SIDE_RIGHT = 1,
+} cublasSideMode_t;
+
+typedef enum cublasPointerMode_t {
+    CUBLAS_POINTER_MODE_HOST = 0,
+    CUBLAS_POINTER_MODE_DEVICE = 1,
+} cublasPointerMode_t;
+
+typedef enum cublasAtomicsMode_t {
+    CUBLAS_ATOMICS_NOT_ALLOWED = 0,
+    CUBLAS_ATOMICS_ALLOWED = 1,
+} cublasAtomicsMode_t;
+
+typedef enum cublasGemmAlgo_t {
+    CUBLAS_GEMM_DEFAULT = -1,
+    CUBLAS_GEMM_DFALT = -1,
+    CUBLAS_GEMM_DEFAULT_TENSOR_OP = 99,
+} cublasGemmAlgo_t;
+
+/* cudaDataType_t and the CUDA_R_/CUDA_C_ enumerators come from
+ * <library_types.h> (kept in a shared header so cusparse, cusolver,
+ * etc. can also use them). */
+#include <library_types.h>
+
 struct cublasContext;
 
 typedef struct cublasContext* cublasHandle_t;
 
-cublasStatus_t  cublasCreate_v2(cublasHandle_t* handle);
+cublasStatus_t cublasCreate_v2(cublasHandle_t* handle);
+cublasStatus_t cublasDestroy_v2(cublasHandle_t handle);
+cublasStatus_t cublasSetMatrix(int rows, int cols, int elemSize,
+                               const void* A, int lda, void* B, int ldb);
+cublasStatus_t cublasGetMatrix(int rows, int cols, int elemSize,
+                               const void* A, int lda, void* B, int ldb);
+cublasStatus_t cublasSetVector(int n, int elemSize, const void* x, int incx,
+                               void* y, int incy);
+cublasStatus_t cublasGetVector(int n, int elemSize, const void* x, int incx,
+                               void* y, int incy);
+cublasStatus_t cublasSetStream_v2(cublasHandle_t handle, void* streamId);
+cublasStatus_t cublasGetStream_v2(cublasHandle_t handle, void* streamId);
+cublasStatus_t cublasSetPointerMode_v2(cublasHandle_t, cublasPointerMode_t);
+cublasStatus_t cublasGetPointerMode_v2(cublasHandle_t, cublasPointerMode_t*);
+
+cublasStatus_t cublasSgemm(cublasHandle_t, cublasOperation_t, cublasOperation_t,
+                           int, int, int, const float*, const float*, int,
+                           const float*, int, const float*, float*, int);
+cublasStatus_t cublasDgemm(cublasHandle_t, cublasOperation_t, cublasOperation_t,
+                           int, int, int, const double*, const double*, int,
+                           const double*, int, const double*, double*, int);
+cublasStatus_t cublasSaxpy(cublasHandle_t, int, const float*,
+                           const float*, int, float*, int);
+cublasStatus_t cublasDaxpy(cublasHandle_t, int, const double*,
+                           const double*, int, double*, int);
+cublasStatus_t cublasScopy(cublasHandle_t, int, const float*, int, float*, int);
+cublasStatus_t cublasDcopy(cublasHandle_t, int, const double*, int, double*, int);
+cublasStatus_t cublasSscal(cublasHandle_t, int, const float*, float*, int);
+cublasStatus_t cublasDscal(cublasHandle_t, int, const double*, double*, int);
+cublasStatus_t cublasIsamax(cublasHandle_t, int, const float*, int, int*);
+cublasStatus_t cublasIdamax(cublasHandle_t, int, const double*, int, int*);
+cublasStatus_t cublasSdot(cublasHandle_t, int, const float*, int,
+                          const float*, int, float*);
+cublasStatus_t cublasDdot(cublasHandle_t, int, const double*, int,
+                          const double*, int, double*);
+cublasStatus_t cublasSnrm2(cublasHandle_t, int, const float*, int, float*);
+cublasStatus_t cublasDnrm2(cublasHandle_t, int, const double*, int, double*);
+cublasStatus_t cublasSgemv(cublasHandle_t, cublasOperation_t, int, int,
+                           const float*, const float*, int, const float*, int,
+                           const float*, float*, int);
+cublasStatus_t cublasDgemv(cublasHandle_t, cublasOperation_t, int, int,
+                           const double*, const double*, int, const double*, int,
+                           const double*, double*, int);
+cublasStatus_t cublasSgemmEx(cublasHandle_t, cublasOperation_t, cublasOperation_t,
+                             int, int, int, const float*, const void*, int, int,
+                             const void*, int, int, const float*,
+                             void*, int, int);
+cublasStatus_t cublasGemmEx(cublasHandle_t, cublasOperation_t, cublasOperation_t,
+                            int, int, int, const void*, const void*, int, int,
+                            const void*, int, int, const void*,
+                            void*, int, int, cublasComputeType_t, cublasGemmAlgo_t);
 

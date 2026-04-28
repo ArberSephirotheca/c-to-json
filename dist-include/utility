@@ -25,8 +25,6 @@ namespace std {
   tuple<Ts...> make_tuple(const Ts&...);
   template <class... Ts>
   tuple<Ts&...> forward_as_tuple(Ts&&... args);
-  template <size_t I, class... Ts>
-  auto get(const tuple<Ts...>&) -> int;
 
   template <size_t I, class T> struct tuple_element;
   template <size_t I, class T> using tuple_element_t = typename tuple_element<I, T>::type;
@@ -35,12 +33,46 @@ namespace std {
   template <class... Ts> struct tuple_size<tuple<Ts...>> {
     static constexpr size_t value = sizeof...(Ts);
   };
-  template <size_t I, class... Ts> struct tuple_element<I, tuple<Ts...>>;
+  /* Recursive tuple_element specialization so projects that probe
+   * tuple<T...>'s nth element (e.g. rotary-cuda's std::tuple_element_t)
+   * resolve. */
+  template <size_t I, class Head, class... Tail>
+  struct tuple_element<I, tuple<Head, Tail...>>
+    : tuple_element<I-1, tuple<Tail...>> {};
+  template <class Head, class... Tail>
+  struct tuple_element<0, tuple<Head, Tail...>> { using type = Head; };
+  template <size_t I, class T> struct tuple_element<I, const T> {
+    using type = const typename tuple_element<I, T>::type;
+  };
 
-  template <class T> T&& move(T& a);
-  template <class T> T&& forward(typename remove_reference<T>::type& a);
+  template <size_t I, class... Ts>
+  __host__ __device__ tuple_element_t<I, tuple<Ts...>>& get(tuple<Ts...>&);
+  template <size_t I, class... Ts>
+  __host__ __device__ const tuple_element_t<I, tuple<Ts...>>& get(const tuple<Ts...>&);
+  template <size_t I, class... Ts>
+  __host__ __device__ tuple_element_t<I, tuple<Ts...>>&& get(tuple<Ts...>&&);
+  template <class T1, class T2>
+  __host__ __device__ T1& get(pair<T1, T2>&);
+  template <class T1, class T2>
+  __host__ __device__ const T1& get(const pair<T1, T2>&);
+
+  template <class T> __host__ __device__ T&& move(T& a);
+  template <class T> __host__ __device__ T&& forward(typename remove_reference<T>::type& a);
+  template <class T> __host__ __device__ T&& forward(typename remove_reference<T>::type&& a);
 
   template <class... Ts> tuple<Ts&...> tie(Ts&... args);
+  template <class... Ts, class... Us>
+  bool operator<(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator>(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator<=(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator>=(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator==(const tuple<Ts...>&, const tuple<Us...>&);
+  template <class... Ts, class... Us>
+  bool operator!=(const tuple<Ts...>&, const tuple<Us...>&);
 
   struct piecewise_construct_t {};
   constexpr piecewise_construct_t piecewise_construct{};
@@ -51,7 +83,16 @@ namespace std {
     size_t operator()(const T&) const noexcept;
   };
 
-  template <size_t... I> struct index_sequence {};
-  template <size_t N> struct make_index_sequence {};
-  template <class... T> struct index_sequence_for {};
+  template <class T, T... I> struct integer_sequence {};
+  template <size_t... I> using index_sequence = integer_sequence<size_t, I...>;
+  /* clang's __make_integer_seq expects a template-template parameter
+   * with signature (class T, T... vs). It expands to
+   * integer_sequence<size_t, 0, 1, ..., N-1>, which is exactly
+   * index_sequence<0, 1, ..., N-1>. */
+  template <class T, T N>
+  using make_integer_sequence = __make_integer_seq<integer_sequence, T, N>;
+  template <size_t N>
+  using make_index_sequence = make_integer_sequence<size_t, N>;
+  template <class... T>
+  using index_sequence_for = make_index_sequence<sizeof...(T)>;
 }

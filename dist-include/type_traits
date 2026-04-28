@@ -132,4 +132,32 @@ namespace std {
   template <class T> using remove_reference_t = typename remove_reference<T>::type;
   template <class T> using remove_const_t = typename remove_const<T>::type;
   template <bool B, class T = void> using enable_if_t = typename enable_if<B, T>::type;
+  template <class T> using decay_t = typename decay<T>::type;
+  template <class T> using underlying_type_t = typename underlying_type<T>::type;
+  template <class T> using make_unsigned_t = typename make_unsigned<T>::type;
+  template <class T> using make_signed_t = typename make_signed<T>::type;
+  template <bool B, class T, class F> using conditional_t = typename conditional<B, T, F>::type;
+
+  /* C++17 _v variable templates */
+  template <class T, class U> constexpr bool is_same_v = is_same<T, U>::value;
+  template <class T> constexpr bool is_integral_v = is_integral<T>::value;
+  template <class T> constexpr bool is_floating_point_v = is_floating_point<T>::value;
+  template <class T> constexpr bool is_arithmetic_v = is_arithmetic<T>::value;
+  template <class T> constexpr bool is_pointer_v = is_pointer<T>::value;
+  template <class T> constexpr bool is_const_v = is_const<T>::value;
+  template <class T> constexpr bool is_volatile_v = is_volatile<T>::value;
+  template <class T> constexpr bool is_void_v = is_void<T>::value;
+  template <class T> constexpr bool is_array_v = is_array<T>::value;
+  template <class T> constexpr bool is_reference_v = is_reference<T>::value;
+  template <class T> constexpr bool is_enum_v = is_enum<T>::value;
+  template <class T> constexpr bool is_class_v = is_class<T>::value;
+  template <class T> constexpr bool is_union_v = is_union<T>::value;
+  template <class T> constexpr bool is_empty_v = is_empty<T>::value;
+  template <class T> constexpr bool is_signed_v = is_signed<T>::value;
+  template <class T> constexpr bool is_unsigned_v = is_unsigned<T>::value;
+  template <class T> constexpr bool is_function_v = is_function<T>::value;
+  template <class From, class To> constexpr bool is_convertible_v = is_convertible<From, To>::value;
+  template <class Base, class Derived> constexpr bool is_base_of_v = is_base_of<Base, Derived>::value;
+  template <class T> constexpr bool is_copy_constructible_v = is_copy_constructible<T>::value;
+  template <class T> constexpr bool is_move_constructible_v = is_move_constructible<T>::value;
 }

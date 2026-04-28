@@ -14,6 +14,7 @@ shift
   -nocudainc \
   -nocudalib \
   -Wno-pragma-once-outside-header \
+  -Wno-register \
   -I"$PREFIX/share/c-to-json/include" \
   -include "$PREFIX/share/c-to-json/include/cuda.h" \
   -include "$PREFIX/share/c-to-json/include/cuda_textures.h" \

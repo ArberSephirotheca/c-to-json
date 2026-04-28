@@ -18,6 +18,20 @@ namespace chrono {
     duration();
     template<class Other> duration(const Other&);
     Rep count() const;
+    template<class T> duration operator/(const T&) const;
+    template<class T> duration operator*(const T&) const;
+    duration operator+(const duration&) const;
+    duration operator-(const duration&) const;
+    duration& operator+=(const duration&);
+    duration& operator-=(const duration&);
+    template<class T> duration& operator*=(const T&);
+    template<class T> duration& operator/=(const T&);
+    bool operator==(const duration&) const;
+    bool operator!=(const duration&) const;
+    bool operator<(const duration&) const;
+    bool operator>(const duration&) const;
+    bool operator<=(const duration&) const;
+    bool operator>=(const duration&) const;
   } ;
 
   typedef duration<long long, nano> nanoseconds;

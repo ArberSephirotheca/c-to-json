@@ -1,0 +1,43 @@
+#pragma once
+
+namespace std {
+  class exception {
+  public:
+    exception() noexcept;
+    virtual ~exception();
+    virtual const char* what() const noexcept;
+  };
+
+  typedef void (*terminate_handler)();
+  terminate_handler set_terminate(terminate_handler) noexcept;
+  terminate_handler get_terminate() noexcept;
+  void terminate() noexcept __attribute__((__noreturn__));
+
+  typedef void (*unexpected_handler)();
+  unexpected_handler set_unexpected(unexpected_handler) noexcept;
+  unexpected_handler get_unexpected() noexcept;
+  void unexpected() __attribute__((__noreturn__));
+
+  bool uncaught_exception() noexcept;
+
+  class exception_ptr;
+  exception_ptr current_exception() noexcept;
+  void rethrow_exception(exception_ptr) __attribute__((__noreturn__));
+  template <class E> exception_ptr make_exception_ptr(E e) noexcept;
+
+  class nested_exception {
+  public:
+    nested_exception() noexcept;
+    virtual ~nested_exception();
+    void rethrow_nested() const __attribute__((__noreturn__));
+    exception_ptr nested_ptr() const noexcept;
+  };
+  template <class T> __attribute__((__noreturn__)) void throw_with_nested(T&& t);
+  template <class E> void rethrow_if_nested(const E& e);
+
+  class bad_exception : public exception {
+  public:
+    bad_exception() noexcept;
+    virtual const char* what() const noexcept;
+  };
+}

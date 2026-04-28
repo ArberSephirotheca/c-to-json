@@ -1,14 +1,9 @@
 #pragma once
 
 #include <string>
+#include <exception>
 
 namespace std {
-  class exception {
-  public:
-    exception() noexcept;
-    virtual ~exception() noexcept;
-    virtual const char* what() const noexcept;
-  };
   class runtime_error : public exception {
   public:
     runtime_error(const char*);

@@ -1,0 +1,80 @@
+#pragma once
+
+namespace std {
+  template <class T> struct list {
+    typedef T* iterator;
+    typedef const T* const_iterator;
+    list();
+    list(size_t n);
+    list(size_t n, const T& value);
+    list(const list&);
+    template <class It> list(It first, It last);
+    void push_back(const T&);
+    void push_front(const T&);
+    void pop_back();
+    void pop_front();
+    void clear();
+    void resize(size_t n);
+    bool empty() const;
+    size_t size() const;
+    T& front();
+    T& back();
+    const T& front() const;
+    const T& back() const;
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+    iterator erase(iterator);
+    iterator erase(iterator first, iterator last);
+    iterator insert(iterator pos, const T&);
+    void sort();
+    template <class Cmp> void sort(Cmp);
+    void reverse();
+    void unique();
+    void merge(list&);
+    void splice(iterator pos, list& other);
+  };
+
+  template <class T> struct deque {
+    typedef T* iterator;
+    typedef const T* const_iterator;
+    deque();
+    deque(size_t n);
+    deque(size_t n, const T& value);
+    deque(const deque&);
+    void push_back(const T&);
+    void push_front(const T&);
+    void pop_back();
+    void pop_front();
+    void clear();
+    bool empty() const;
+    size_t size() const;
+    T& front();
+    T& back();
+    T& operator[](size_t);
+    const T& operator[](size_t) const;
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+  };
+
+  template <class T> struct forward_list {
+    typedef T* iterator;
+    typedef const T* const_iterator;
+    forward_list();
+    forward_list(size_t n);
+    forward_list(size_t n, const T& value);
+    void push_front(const T&);
+    void pop_front();
+    void clear();
+    bool empty() const;
+    T& front();
+    const T& front() const;
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+  };
+}

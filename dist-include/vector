@@ -13,11 +13,14 @@ template <class T> struct vector{
   vector(size_t n, const T& value);
   vector(const vector&);
   template <class It> vector(It first, It last);
-  T operator[]( size_t pos ) const;
+  const T& operator[]( size_t pos ) const;
   T& operator[]( size_t pos );
   T* data() noexcept;
   const T* data() const noexcept;
   void push_back(const T&);
+  void push_back(T&&);
+  template <class... Args> T& emplace_back(Args&&...);
+  template <class... Args> iterator emplace(iterator pos, Args&&...);
   void pop_back();
   void clear();
   void resize(size_t n);
@@ -41,6 +44,10 @@ template <class T> struct vector{
   iterator erase(iterator pos);
   iterator erase(iterator first, iterator last);
   iterator insert(iterator pos, const T& value);
+  iterator insert(iterator pos, T&& value);
+  iterator insert(iterator pos, size_t count, const T& value);
+  template <class It> iterator insert(iterator pos, It first, It last);
+  iterator insert(iterator pos, std::initializer_list<T> ilist);
   T& at(size_t pos);
   const T& at(size_t pos) const;
   void assign(size_t n, const T& value);
@@ -48,4 +55,10 @@ template <class T> struct vector{
   void swap(vector& other);
   void shrink_to_fit();
 };
+template <class T> bool operator==(const vector<T>&, const vector<T>&);
+template <class T> bool operator!=(const vector<T>&, const vector<T>&);
+template <class T> bool operator<(const vector<T>&, const vector<T>&);
+template <class T> bool operator>(const vector<T>&, const vector<T>&);
+template <class T> bool operator<=(const vector<T>&, const vector<T>&);
+template <class T> bool operator>=(const vector<T>&, const vector<T>&);
 }

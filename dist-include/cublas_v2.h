@@ -12,7 +12,7 @@
 #define CUBLASAPI
 #endif
 
-// #include "cublas_api.h"
+#include "cublas_api.h"
 
 #define cublasCreate cublasCreate_v2
 #define cublasDestroy cublasDestroy_v2

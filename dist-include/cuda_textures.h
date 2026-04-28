@@ -499,7 +499,15 @@ int  sRGB;
 
 /* group__CUDART__TEXTURE.html */
 __host__ cudaError_t cudaBindTexture ( size_t* offset, const textureReference* texref, const void* devPtr, const cudaChannelFormatDesc* desc, size_t size = UINT_MAX );
+template <class T, int dim, enum cudaTextureReadMode mode>
+__host__ cudaError_t cudaBindTexture ( size_t offset, const texture<T, dim, mode>& texref, const void* devPtr, size_t size = UINT_MAX );
+template <class T, int dim, enum cudaTextureReadMode mode>
+__host__ cudaError_t cudaBindTexture ( size_t offset, const texture<T, dim, mode>& texref, const void* devPtr, const cudaChannelFormatDesc& desc, size_t size = UINT_MAX );
 __host__ cudaError_t cudaBindTexture2D ( size_t* offset, const textureReference* texref, const void* devPtr, const cudaChannelFormatDesc* desc, size_t width, size_t height, size_t pitch );
+template <class T, int dim, enum cudaTextureReadMode mode>
+__host__ cudaError_t cudaBindTexture2D ( size_t* offset, const texture<T, dim, mode>& texref, const void* devPtr, size_t width, size_t height, size_t pitch );
+template <class T, int dim, enum cudaTextureReadMode mode>
+__host__ cudaError_t cudaUnbindTexture ( const texture<T, dim, mode>& texref );
 __host__ cudaError_t cudaBindTextureToArray ( const textureReference* texref, cudaArray_const_t array, const cudaChannelFormatDesc* desc );
 __host__ cudaError_t cudaBindTextureToMipmappedArray ( const textureReference* texref, cudaMipmappedArray_const_t mipmappedArray, const cudaChannelFormatDesc* desc );
 __host__ cudaError_t cudaGetTextureAlignmentOffset ( size_t* offset, const textureReference* texref );

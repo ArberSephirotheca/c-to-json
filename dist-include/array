@@ -12,5 +12,20 @@ namespace std {
     T* end() noexcept;
     const T* begin() const noexcept;
     const T* end() const noexcept;
+    T& front();
+    T& back();
+    const T& front() const;
+    const T& back() const;
+    T& at(size_t);
+    const T& at(size_t) const;
+    bool empty() const noexcept { return N == 0; }
+    void fill(const T&);
+    void swap(array&);
   };
+  template <class T, size_t N> bool operator==(const array<T,N>&, const array<T,N>&);
+  template <class T, size_t N> bool operator!=(const array<T,N>&, const array<T,N>&);
+  template <class T, size_t N> bool operator<(const array<T,N>&, const array<T,N>&);
+  template <class T, size_t N> bool operator>(const array<T,N>&, const array<T,N>&);
+  template <class T, size_t N> bool operator<=(const array<T,N>&, const array<T,N>&);
+  template <class T, size_t N> bool operator>=(const array<T,N>&, const array<T,N>&);
 }

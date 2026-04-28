@@ -1,23 +1,187 @@
 #pragma once
 #include <float.h>
 #include <math.h>
+#include <climits>
 
 namespace std {
   template<typename T> struct numeric_limits {
-    __host__ __device__ static constexpr T max() noexcept    { return (T)FLT_MAX; }
-    __host__ __device__ static constexpr T min() noexcept    { return (T)FLT_MIN; }
-    __host__ __device__ static constexpr T lowest() noexcept { return (T)-FLT_MAX; }
+    __host__ __device__ static constexpr T max() noexcept    { return (T)0; }
+    __host__ __device__ static constexpr T min() noexcept    { return (T)0; }
+    __host__ __device__ static constexpr T lowest() noexcept { return (T)0; }
     __host__ __device__ static constexpr T epsilon() noexcept{ return (T)0; }
-    __host__ __device__ static constexpr T infinity() noexcept{ return (T)INFINITY; }
+    __host__ __device__ static constexpr T infinity() noexcept{ return (T)0; }
     __host__ __device__ static constexpr T quiet_NaN() noexcept{ return (T)0; }
     __host__ __device__ static constexpr T signaling_NaN() noexcept{ return (T)0; }
     __host__ __device__ static constexpr T denorm_min() noexcept{ return (T)0; }
     static constexpr bool is_signed = true;
     static constexpr bool is_integer = false;
     static constexpr bool has_infinity = true;
+    static constexpr bool has_quiet_NaN = true;
+    static constexpr bool has_signaling_NaN = true;
+    static constexpr bool has_denorm = true;
+    static constexpr bool is_iec559 = true;
+    static constexpr bool is_bounded = true;
+    static constexpr bool is_modulo = false;
+    static constexpr bool traps = false;
+    static constexpr bool tinyness_before = false;
+    static constexpr int round_style = 1;
+    static constexpr int radix = 2;
     static constexpr int digits = 0;
     static constexpr int digits10 = 0;
     static constexpr int max_exponent = 0;
     static constexpr int min_exponent = 0;
+  };
+
+  template<> struct numeric_limits<float> {
+    __host__ __device__ static constexpr float max() noexcept    { return FLT_MAX; }
+    __host__ __device__ static constexpr float min() noexcept    { return FLT_MIN; }
+    __host__ __device__ static constexpr float lowest() noexcept { return -FLT_MAX; }
+    __host__ __device__ static constexpr float epsilon() noexcept{ return FLT_EPSILON; }
+    __host__ __device__ static constexpr float infinity() noexcept{ return INFINITY; }
+    __host__ __device__ static constexpr float quiet_NaN() noexcept{ return NAN; }
+    __host__ __device__ static constexpr float signaling_NaN() noexcept{ return NAN; }
+    __host__ __device__ static constexpr float denorm_min() noexcept{ return 0; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = false;
+    static constexpr bool has_infinity = true;
+    static constexpr bool has_quiet_NaN = true;
+    static constexpr bool has_signaling_NaN = true;
+    static constexpr bool has_denorm = true;
+    static constexpr bool is_iec559 = true;
+    static constexpr bool is_bounded = true;
+    static constexpr bool is_modulo = false;
+    static constexpr bool traps = false;
+    static constexpr bool tinyness_before = false;
+    static constexpr int round_style = 1;
+    static constexpr int radix = 2;
+    static constexpr int digits = 24;
+    static constexpr int max_exponent = 128;
+    static constexpr int min_exponent = -125;
+  };
+
+  template<> struct numeric_limits<double> {
+    __host__ __device__ static constexpr double max() noexcept    { return DBL_MAX; }
+    __host__ __device__ static constexpr double min() noexcept    { return DBL_MIN; }
+    __host__ __device__ static constexpr double lowest() noexcept { return -DBL_MAX; }
+    __host__ __device__ static constexpr double epsilon() noexcept{ return DBL_EPSILON; }
+    __host__ __device__ static constexpr double infinity() noexcept{ return INFINITY; }
+    __host__ __device__ static constexpr double quiet_NaN() noexcept{ return NAN; }
+    __host__ __device__ static constexpr double signaling_NaN() noexcept{ return NAN; }
+    __host__ __device__ static constexpr double denorm_min() noexcept{ return 0; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = false;
+    static constexpr bool has_infinity = true;
+    static constexpr bool has_quiet_NaN = true;
+    static constexpr bool has_signaling_NaN = true;
+    static constexpr bool has_denorm = true;
+    static constexpr bool is_iec559 = true;
+    static constexpr bool is_bounded = true;
+    static constexpr bool is_modulo = false;
+    static constexpr bool traps = false;
+    static constexpr bool tinyness_before = false;
+    static constexpr int round_style = 1;
+    static constexpr int radix = 2;
+    static constexpr int digits = 53;
+    static constexpr int max_exponent = 1024;
+    static constexpr int min_exponent = -1021;
+  };
+
+  template<> struct numeric_limits<int> {
+    __host__ __device__ static constexpr int max() noexcept    { return INT_MAX; }
+    __host__ __device__ static constexpr int min() noexcept    { return INT_MIN; }
+    __host__ __device__ static constexpr int lowest() noexcept { return INT_MIN; }
+    __host__ __device__ static constexpr int epsilon() noexcept{ return 0; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = true;
+    static constexpr bool has_infinity = false;
+    static constexpr int digits = 31;
+  };
+
+  template<> struct numeric_limits<unsigned int> {
+    __host__ __device__ static constexpr unsigned int max() noexcept    { return UINT_MAX; }
+    __host__ __device__ static constexpr unsigned int min() noexcept    { return 0; }
+    __host__ __device__ static constexpr unsigned int lowest() noexcept { return 0; }
+    static constexpr bool is_signed = false;
+    static constexpr bool is_integer = true;
+    static constexpr int digits = 32;
+  };
+
+  template<> struct numeric_limits<long> {
+    __host__ __device__ static constexpr long max() noexcept    { return LONG_MAX; }
+    __host__ __device__ static constexpr long min() noexcept    { return LONG_MIN; }
+    __host__ __device__ static constexpr long lowest() noexcept { return LONG_MIN; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<unsigned long> {
+    __host__ __device__ static constexpr unsigned long max() noexcept    { return ULONG_MAX; }
+    __host__ __device__ static constexpr unsigned long min() noexcept    { return 0; }
+    __host__ __device__ static constexpr unsigned long lowest() noexcept { return 0; }
+    static constexpr bool is_signed = false;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<long long> {
+    __host__ __device__ static constexpr long long max() noexcept    { return LLONG_MAX; }
+    __host__ __device__ static constexpr long long min() noexcept    { return LLONG_MIN; }
+    __host__ __device__ static constexpr long long lowest() noexcept { return LLONG_MIN; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<unsigned long long> {
+    __host__ __device__ static constexpr unsigned long long max() noexcept    { return ULLONG_MAX; }
+    __host__ __device__ static constexpr unsigned long long min() noexcept    { return 0; }
+    __host__ __device__ static constexpr unsigned long long lowest() noexcept { return 0; }
+    static constexpr bool is_signed = false;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<short> {
+    __host__ __device__ static constexpr short max() noexcept    { return SHRT_MAX; }
+    __host__ __device__ static constexpr short min() noexcept    { return SHRT_MIN; }
+    __host__ __device__ static constexpr short lowest() noexcept { return SHRT_MIN; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<unsigned short> {
+    __host__ __device__ static constexpr unsigned short max() noexcept    { return USHRT_MAX; }
+    __host__ __device__ static constexpr unsigned short min() noexcept    { return 0; }
+    __host__ __device__ static constexpr unsigned short lowest() noexcept { return 0; }
+    static constexpr bool is_signed = false;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<char> {
+    __host__ __device__ static constexpr char max() noexcept    { return CHAR_MAX; }
+    __host__ __device__ static constexpr char min() noexcept    { return CHAR_MIN; }
+    __host__ __device__ static constexpr char lowest() noexcept { return CHAR_MIN; }
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<unsigned char> {
+    __host__ __device__ static constexpr unsigned char max() noexcept    { return UCHAR_MAX; }
+    __host__ __device__ static constexpr unsigned char min() noexcept    { return 0; }
+    __host__ __device__ static constexpr unsigned char lowest() noexcept { return 0; }
+    static constexpr bool is_signed = false;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<signed char> {
+    __host__ __device__ static constexpr signed char max() noexcept    { return SCHAR_MAX; }
+    __host__ __device__ static constexpr signed char min() noexcept    { return SCHAR_MIN; }
+    __host__ __device__ static constexpr signed char lowest() noexcept { return SCHAR_MIN; }
+    static constexpr bool is_signed = true;
+    static constexpr bool is_integer = true;
+  };
+
+  template<> struct numeric_limits<bool> {
+    __host__ __device__ static constexpr bool max() noexcept    { return true; }
+    __host__ __device__ static constexpr bool min() noexcept    { return false; }
+    __host__ __device__ static constexpr bool lowest() noexcept { return false; }
+    static constexpr bool is_signed = false;
+    static constexpr bool is_integer = true;
   };
 }

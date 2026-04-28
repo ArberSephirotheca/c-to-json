@@ -23,19 +23,37 @@ struct ios_base {
     static constexpr fmtflags fixed = 0x20;
     static constexpr fmtflags hex = 0x40;
     static constexpr fmtflags dec = 0x80;
+    typedef int iostate;
+    static constexpr iostate goodbit = 0x0;
+    static constexpr iostate badbit  = 0x1;
+    static constexpr iostate failbit = 0x2;
+    static constexpr iostate eofbit  = 0x4;
     fmtflags flags() const;
     fmtflags flags(fmtflags);
     fmtflags setf(fmtflags);
     fmtflags unsetf(fmtflags);
+    iostate exceptions() const;
+    void exceptions(iostate);
+    streamsize precision() const;
+    streamsize precision(streamsize);
+    streamsize width() const;
+    streamsize width(streamsize);
+    struct boolalpha_t {};
+    struct noboolalpha_t {};
+    struct showpoint_t {};
+    struct noshowpoint_t {};
+    struct showpos_t {};
+    struct noshowpos_t {};
+    struct failure {
+        failure(const char *);
+        failure(const string &);
+        const char *what() const noexcept;
+    };
 };
 struct ios : public ios_base {
 };
 
 struct ostream : public ios_base {
-    streamsize precision() const;
-    streamsize precision(streamsize);
-    streamsize width() const;
-    streamsize width(streamsize);
     void flush();
     template <typename T> __device__ __host__ ostream& operator<< (const T&);
     __device__ __host__ ostream& operator<< (const char*);
@@ -103,13 +121,40 @@ struct ofstream : public ostream {
 
 struct wostream {
 };
+struct wistream {
+};
 
 ostream& endl (ostream& os);
 ostream& flush (ostream& os);
 ostream& ends (ostream& os);
+ios_base& boolalpha (ios_base& s);
+ios_base& noboolalpha (ios_base& s);
+ios_base& showpoint (ios_base& s);
+ios_base& noshowpoint (ios_base& s);
+ios_base& showpos (ios_base& s);
+ios_base& noshowpos (ios_base& s);
+ios_base& dec (ios_base& s);
+ios_base& hex (ios_base& s);
+ios_base& oct (ios_base& s);
+ios_base& fixed (ios_base& s);
+ios_base& scientific (ios_base& s);
+ios_base& left (ios_base& s);
+ios_base& right (ios_base& s);
+ios_base& internal (ios_base& s);
+ios_base& uppercase (ios_base& s);
+ios_base& nouppercase (ios_base& s);
+ios_base& showbase (ios_base& s);
+ios_base& noshowbase (ios_base& s);
+ios_base& skipws (ios_base& s);
+ios_base& noskipws (ios_base& s);
+ios_base& unitbuf (ios_base& s);
+ios_base& nounitbuf (ios_base& s);
 extern ostream cout;
 extern wostream wcout;
 extern ostream cerr;
+extern ostream clog;
+extern istream cin;
+extern wistream wcin;
 
 }
 

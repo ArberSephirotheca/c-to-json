@@ -1,10 +1,47 @@
 #pragma once
+#include <utility>
+#include <initializer_list>
 
 namespace std {
   template <class Key, class T> struct map {
+    typedef pair<const Key, T> value_type;
+    typedef value_type* iterator;
+    typedef const value_type* const_iterator;
+
     map();
+    map(const map&);
+    map(initializer_list<value_type>);
+
     T& operator[](const Key&);
+    T& at(const Key&);
+    const T& at(const Key&) const;
     size_t size() const;
+    bool empty() const;
     size_t count(const Key&) const;
+    void clear();
+    iterator find(const Key&);
+    const_iterator find(const Key&) const;
+    iterator begin();
+    const_iterator begin() const;
+    iterator end();
+    const_iterator end() const;
+    iterator erase(iterator);
+    size_t erase(const Key&);
+    pair<iterator, bool> insert(const value_type&);
+    template <class... Args> pair<iterator, bool> emplace(Args&&...);
+  };
+
+  template <class Key, class T> struct multimap {
+    typedef pair<const Key, T> value_type;
+    typedef value_type* iterator;
+    typedef const value_type* const_iterator;
+    multimap();
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+    size_t size() const;
+    iterator find(const Key&);
+    iterator insert(const value_type&);
   };
 }

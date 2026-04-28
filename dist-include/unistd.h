@@ -1,7 +1,15 @@
 #pragma once
+#include <sys/types.h>
 
 typedef long ssize_t;
-typedef int pid_t;
+
+#define F_OK 0
+#define X_OK 1
+#define W_OK 2
+#define R_OK 4
+#define STDIN_FILENO 0
+#define STDOUT_FILENO 1
+#define STDERR_FILENO 2
 
 int getopt(int argc, char * const argv[], const char *optstring);
 extern char *optarg;

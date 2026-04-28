@@ -1,4 +1,6 @@
 #pragma once
+#include <thrust/execution_policy.h>
+#include <thrust/functional.h>
 
 namespace thrust {
   template <class It> void sort(It first, It last);

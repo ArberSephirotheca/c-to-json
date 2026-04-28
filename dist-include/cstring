@@ -1,13 +1,26 @@
 #pragma once
 #include <string.h>
+#include <ctype.h>
 
 namespace std {
   using ::memcpy;
+  using ::memmove;
   using ::memset;
   using ::memcmp;
+  using ::memchr;
   using ::strlen;
   using ::strcpy;
   using ::strncpy;
   using ::strcmp;
   using ::strncmp;
+  using ::strcat;
+  using ::strncat;
+  using ::strchr;
+  using ::strrchr;
+  using ::strstr;
+  using ::strpbrk;
+  using ::strspn;
+  using ::strcspn;
+  using ::strtok;
+  using ::strerror;
 }

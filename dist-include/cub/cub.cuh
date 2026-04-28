@@ -25,39 +25,61 @@ struct BLOCK_LOAD_VECTORIZE;
 struct BLOCK_STORE_DIRECT;
 struct BLOCK_STORE_VECTORIZE;
 
-template <int LOGICAL_WARP_THREADS>
+template <typename T, int LOGICAL_WARP_THREADS = 32>
 class WarpScan {
 public:
     struct TempStorage {};
     __device__ WarpScan(TempStorage& temp_storage);
-    template <typename T>
     __device__ void InclusiveSum(T input, T& output);
-    template <typename T>
+    __device__ void InclusiveSum(T input, T& output, T& warp_aggregate);
     __device__ void ExclusiveSum(T input, T& output);
-    template <typename T, typename ReductionOp>
-    __device__ void InclusiveScan(T input, T& output, ReductionOp op);
+    __device__ void ExclusiveSum(T input, T& output, T& warp_aggregate);
+    template <typename ScanOp>
+    __device__ void InclusiveScan(T input, T& output, ScanOp scan_op);
+    template <typename ScanOp>
+    __device__ void ExclusiveScan(T input, T& output, T initial_value, ScanOp scan_op);
+    __device__ void Broadcast(T input, T& output, int src_lane);
 };
 
-template <int LOGICAL_WARP_THREADS>
+template <typename T, int LOGICAL_WARP_THREADS = 32>
 class WarpReduce {
 public:
     struct TempStorage {};
     __device__ WarpReduce(TempStorage& temp_storage);
-    template <typename T>
     __device__ T Sum(T input);
-    template <typename T, typename ReductionOp>
+    template <typename ReductionOp>
     __device__ T Reduce(T input, ReductionOp op);
+    __device__ T HeadSegmentedSum(T input, int head_flag);
+    __device__ T TailSegmentedSum(T input, int tail_flag);
 };
 
-template <typename InputIteratorT, typename ConversionOp>
+template <typename ValueType, typename ConversionOp, typename InputIteratorT,
+          typename OffsetT = ptrdiff_t>
 class TransformInputIterator {
 public:
-    TransformInputIterator(InputIteratorT input_itr, ConversionOp conv);
+    __host__ __device__ TransformInputIterator(InputIteratorT input_itr, ConversionOp conv);
+    __host__ __device__ ValueType operator[](OffsetT) const;
+    __host__ __device__ ValueType operator*() const;
+    __host__ __device__ TransformInputIterator& operator++();
+    __host__ __device__ TransformInputIterator operator+(OffsetT) const;
+    __host__ __device__ TransformInputIterator operator-(OffsetT) const;
 };
 
+template <typename ValueType, typename OffsetT = ptrdiff_t>
 class CountingInputIterator {
 public:
-    CountingInputIterator(int);
+    __host__ __device__ CountingInputIterator(ValueType);
+    __host__ __device__ ValueType operator[](OffsetT) const;
+    __host__ __device__ ValueType operator*() const;
+    __host__ __device__ CountingInputIterator& operator++();
+    __host__ __device__ CountingInputIterator operator+(OffsetT) const;
+};
+
+template <typename InputIteratorT, typename OffsetT = ptrdiff_t>
+class ConstantInputIterator {
+public:
+    typedef typename InputIteratorT::value_type ValueType;
+    __host__ __device__ ConstantInputIterator(ValueType val);
 };
 
 namespace internal {
@@ -95,13 +117,15 @@ public:
 
 class DeviceSelect {
 public:
-    template <typename It1, typename It2, typename It3>
-    static __host__ cudaError_t Flagged(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_flags, It3 d_out, int* d_num_selected_out, int num_items);
-    template <typename It1, typename It2, typename Pred>
-    static __host__ cudaError_t If(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, int* d_num_selected_out, int num_items, Pred select_op);
+    template <typename It1, typename It2, typename It3, typename NumSelectedT>
+    static __host__ cudaError_t Flagged(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_flags, It3 d_out, NumSelectedT* d_num_selected_out, int num_items);
+    template <typename It1, typename It2, typename Pred, typename NumSelectedT>
+    static __host__ cudaError_t If(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, NumSelectedT* d_num_selected_out, int num_items, Pred select_op);
+    template <typename It1, typename It2, typename NumSelectedT>
+    static __host__ cudaError_t Unique(void* d_temp_storage, size_t& temp_storage_bytes, It1 d_in, It2 d_out, NumSelectedT* d_num_selected_out, int num_items);
 };
 
-template <typename T, int BLOCK_DIM_X, int BLOCK_DIM_Y = 1, int BLOCK_DIM_Z = 1, typename BlockReduceAlgorithm = BLOCK_REDUCE_RAKING>
+template <typename T, int BLOCK_DIM_X, typename BlockReduceAlgorithm = BLOCK_REDUCE_RAKING, int BLOCK_DIM_Y = 1, int BLOCK_DIM_Z = 1>
 class BlockReduce {
 public:
     // Nested TempStorage struct for temporary storage allocation

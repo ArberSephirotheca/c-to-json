@@ -1,5 +1,6 @@
 #pragma once
 #include <limits>
+#include <iterator>
 
 namespace std {
   template<class InputIt, class OutputIt, class UnaryOperation>
@@ -68,4 +69,54 @@ namespace std {
 
   template<class InputIt>
   inline InputIt next(InputIt it, int n = 1) { return it; }
+
+  template<class It> inline void partial_sort(It first, It middle, It last) {}
+  template<class It, class Cmp> inline void partial_sort(It first, It middle, It last, Cmp) {}
+  template<class It, class Pred> It find_if(It first, It last, Pred);
+  template<class It, class Pred> It find_if_not(It first, It last, Pred);
+  template<class It> It rotate(It first, It middle, It last);
+  template<class It, class T> It remove(It first, It last, const T&);
+  template<class It, class Pred> It remove_if(It first, It last, Pred);
+  template<class It> void nth_element(It first, It nth, It last);
+  template<class It, class Cmp> void nth_element(It first, It nth, It last, Cmp);
+  template<class It, class Cmp> bool is_sorted(It first, It last, Cmp);
+  template<class It> It max_element(It first, It last);
+  template<class It, class Cmp> It max_element(It first, It last, Cmp);
+  template<class It, class Cmp> It min_element(It first, It last, Cmp);
+  template<class It> It adjacent_find(It first, It last);
+  template<class It, class Cmp> void stable_sort(It first, It last, Cmp);
+  template<class It> void stable_sort(It first, It last);
+  template<class It, class T> __faial_minmax_pair<It> equal_range(It first, It last, const T& value);
+  template<class It, class T, class Cmp> __faial_minmax_pair<It> equal_range(It first, It last, const T& value, Cmp);
+  template<class It, class T, class Cmp> It lower_bound(It first, It last, const T& value, Cmp);
+  template<class It, class T, class Cmp> It upper_bound(It first, It last, const T& value, Cmp);
+  template<class It> bool binary_search(It first, It last, const typename It::value_type& value);
+  template<class T> bool binary_search(T* first, T* last, const T& value);
+  template<class It, class T> bool binary_search(It first, It last, const T& value);
+  template<class It> bool next_permutation(It first, It last);
+  template<class It> bool prev_permutation(It first, It last);
+  template<class It, class Generator> void generate(It first, It last, Generator g);
+  template<class It, class T> void generate_n(It first, size_t n, T value);
+  template<class It, class T> void replace(It first, It last, const T& old_value, const T& new_value);
+  template<class It, class Pred, class T> void replace_if(It first, It last, Pred p, const T& new_value);
+  template<class It, class T> void iota(It first, It last, T value);
+  template<class It> void heap_sort(It first, It last);
+  template<class It> void make_heap(It first, It last);
+  template<class It> void push_heap(It first, It last);
+  template<class It> void pop_heap(It first, It last);
+  template<class It> void sort_heap(It first, It last);
+  template<class InIt, class OutIt> OutIt move(InIt first, InIt last, OutIt d);
+  template<class It, class OutIt, class Pred> OutIt copy_if(It first, It last, OutIt d, Pred);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt merge(InIt1 first1, InIt1 last1, InIt2 first2, InIt2 last2, OutIt d);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt set_intersection(InIt1, InIt1, InIt2, InIt2, OutIt);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt set_union(InIt1, InIt1, InIt2, InIt2, OutIt);
+  template<class InIt1, class InIt2, class OutIt>
+  OutIt set_difference(InIt1, InIt1, InIt2, InIt2, OutIt);
+  template<class T, class Cmp>
+  inline const T& min(const T& a, const T& b, Cmp) { return (a < b) ? a : b; }
+  template<class T, class Cmp>
+  inline const T& max(const T& a, const T& b, Cmp) { return (a < b) ? b : a; }
 }

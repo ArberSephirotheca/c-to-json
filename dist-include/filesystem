@@ -1,16 +1,28 @@
 #pragma once
+#include <string>
 
 namespace std {
 namespace filesystem {
   struct path {
     path();
     path(const char*);
+    path(const std::string&);
     const char* c_str() const;
+    std::string string() const;
+    path filename() const;
+    path extension() const;
+    path stem() const;
+    path parent_path() const;
     path& operator/=(const path&);
   };
+  path operator/(const path&, const path&);
   bool exists(const path&);
+  bool is_directory(const path&);
+  bool is_regular_file(const path&);
   bool create_directory(const path&);
   bool create_directories(const path&);
   bool remove(const path&);
+  size_t remove_all(const path&);
+  size_t file_size(const path&);
 }
 }

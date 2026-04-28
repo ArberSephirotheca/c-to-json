@@ -2,10 +2,17 @@
 typedef long time_t;
 typedef long suseconds_t;
 
+/* Some HeCBench projects (e.g. diamond-cuda) transitively pull system
+ * signal.h, which includes bits/types/struct_timespec.h. Use the same
+ * guard macro so our definition does not collide. */
+#ifndef __struct_timespec_defined
+#define __struct_timespec_defined 1
+#define _STRUCT_TIMESPEC 1
 struct timespec {
   time_t tv_sec;
   long tv_nsec;
 };
+#endif
 
 struct tm {
   int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst;

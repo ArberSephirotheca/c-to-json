@@ -1,6 +1,11 @@
 #pragma once
 #include <thrust/execution_policy.h>
 #include <thrust/functional.h>
+/* Real thrust pulls these in transitively. logic-rewrite-cuda/balance.cu
+ * relies on `thrust::sort` and `thrust::sequence` being visible without
+ * explicit includes. */
+#include <thrust/sort.h>
+#include <thrust/sequence.h>
 
 namespace thrust {
   template <class It, class OutIt> __host__ __device__ OutIt inclusive_scan(It first, It last, OutIt result);

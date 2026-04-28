@@ -1,5 +1,11 @@
 #pragma once
 
+/* Some HeCBench files use BSD `rindex`/`index`/`bzero` without a direct
+ * `#include <strings.h>` (e.g. ising-cuda/main.cu). glibc historically
+ * pulled <strings.h> through <string.h> under _BSD_SOURCE — mirror that
+ * here so those projects parse. */
+#include <strings.h>
+
 char* strchr(const char*, int);
 char *strcpy(char * dest, const char *src);
 char *strncpy(char * dest, const char * src, size_t n);

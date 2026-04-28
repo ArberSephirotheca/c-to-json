@@ -1,10 +1,14 @@
 #pragma once
+#include <thrust/pair.h>
 
 namespace thrust {
   template <class... Ts> struct tuple {
     __host__ __device__ tuple();
     __host__ __device__ tuple(const Ts&...);
     template <class... Us> __host__ __device__ tuple& operator=(const tuple<Us...>&);
+    /* Real thrust::tuple is assignable from thrust::pair (rowwiseMoments-
+     * cuda's `thrust::tie(m1, m2) = pair<...>`). */
+    template <class U1, class U2> __host__ __device__ tuple& operator=(const pair<U1, U2>&);
   };
   template <class... Ts> __host__ __device__ tuple<Ts...> make_tuple(const Ts&...);
   template <size_t I, class T> struct tuple_element;
@@ -24,13 +28,6 @@ namespace thrust {
     static constexpr size_t value = sizeof...(Ts);
   };
 
-  template <class T1, class T2> struct pair {
-    T1 first;
-    T2 second;
-    __host__ __device__ pair();
-    __host__ __device__ pair(const T1&, const T2&);
-    template <class U1, class U2> __host__ __device__ operator tuple<U1, U2>() const;
-  };
-  template <class T1, class T2> __host__ __device__ pair<T1, T2> make_pair(const T1&, const T2&);
+  /* pair is defined in <thrust/pair.h>, included above. */
   template <class... Ts> __host__ __device__ tuple<Ts&...> tie(Ts&... args);
 }

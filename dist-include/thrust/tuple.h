@@ -13,4 +13,12 @@ namespace thrust {
   template <class... Ts> struct tuple_size<tuple<Ts...>> {
     static constexpr size_t value = sizeof...(Ts);
   };
+
+  template <class T1, class T2> struct pair {
+    T1 first;
+    T2 second;
+    pair();
+    pair(const T1&, const T2&);
+  };
+  template <class T1, class T2> pair<T1, T2> make_pair(const T1&, const T2&);
 }

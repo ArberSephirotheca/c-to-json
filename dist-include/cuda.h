@@ -1,6 +1,12 @@
 #ifndef CUDA_H
 
 #define CUDA_H
+#ifndef __CUDACC__
+#define __CUDACC__ 1
+#endif
+#ifndef __NVCC__
+#define __NVCC__ 1
+#endif
 #define CUDART_VERSION 11000
 #define UINT_MAX 4294967295u
 #define INT_MAX 2147483647
@@ -578,97 +584,6 @@ __MAKE_CONVERT(uint,int)
 
 #undef __MAKE_CONVERT
 
-inline __device__ float3 operator/(float3 b, float a) {
-  return make_float3(a/b.x,a/b.y,a/b.z);
-}
-inline __device__ float4 operator/(float4 b, float a) {
-  return make_float4(a/b.x,a/b.y,a/b.z,a/b.w);
-}
-inline __device__ float3 operator/(float3 a,float3 b) {
-  return make_float3(a.x/b.x,a.y/b.y,a.z/b.z);
-}
-inline __device__ float4 operator/(float4 a,float4 b) {
-  return make_float4(a.x/b.x,a.y/b.y,a.z/b.z, a.w/b.w);
-}
-
-inline __device__ float4 operator*(float4 b, float a) {
-  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
-}
-inline __device__ float3 operator*(float3 b, float a) {
-  return make_float3(a*b.x,a*b.y,a*b.z);
-}
-inline __device__ float4 operator*(float a,float4 b) {
-  return make_float4(a*b.x,a*b.y,a*b.z,a*b.w);
-}
-inline __device__ float3 operator*(float a,float3 b) {
-  return make_float3(a*b.x,a*b.y,a*b.z);
-}
-inline __device__ float2 operator*(float a,float2 b) {
-  return make_float2(a*b.x,a*b.y);
-}
-inline __device__ float4 operator*(float4 a,float4 b) {
-  return make_float4(a.x*b.x,a.y*b.y,a.z*b.z,a.w*b.w);
-}
-inline __device__ float3 operator*(float3 a,float3 b) {
-  return make_float3(a.x*b.x,a.y*b.y,a.z*b.z);
-}
-
-inline __device__ float4 operator+(float4 a,float4 b) {
-  return make_float4(a.x+b.x,a.y+b.y,a.z+b.z,a.w+b.w);
-}
-inline __device__ float3 operator+(float3 a,float3 b) {
-  return make_float3(a.x+b.x,a.y+b.y,a.z+b.z);
-}
-inline __device__ int3 operator+(int3 a,int3 b) {
-  return make_int3(a.x+b.x,a.y+b.y,a.z+b.z);
-}
-inline __device__ float2 operator+(float2 a,float2 b) {
-  return make_float2(a.x+b.x,a.y+b.y);
-}
-
-inline __device__ float4 operator-(float4 a,float4 b) {
-  return make_float4(a.x-b.x,a.y-b.y,a.z-b.z,a.w-b.w);
-}
-inline __device__ float3 operator-(float3 a,float3 b) {
-  return make_float3(a.x-b.x,a.y-b.y,a.z-b.z);
-}
-inline __device__ float2 operator-(float2 a,float2 b) {
-  return make_float2(a.x-b.x,a.y-b.y);
-}
-
-inline __device__ void operator*=(float4 &a, float b) {
-  a = make_float4(a.x * b, a.y * b, a.z * b, a.w * b);
-}
-
-inline __device__ void operator+=(float4 &a, float b) {
-  a = make_float4(a.x + b, a.y + b, a.z + b, a.w + b);
-}
-inline __device__ void operator+=(float3 &a, float b) {
-  a = make_float3(a.x + b, a.y + b, a.z + b);
-}
-inline __device__ void operator+=(float3 &a, float3 b) {
-  a = make_float3(a.x + b.x, a.y + b.y, a.z + b.z);
-}
-inline __device__ void operator+=(float4 &a, float4 b) {
-  a = make_float4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
-}
-
-inline __device__ void operator-=(float4 &a, float b) {
-  a = make_float4(a.x - b, a.y - b, a.z - b, a.w - b);
-}
-inline __device__ void operator-=(float3 &a, float b) {
-  a = make_float3(a.x - b, a.y - b, a.z - b);
-}
-inline __device__ void operator-=(float3 &a, float3 b) {
-  a = make_float3(a.x - b.x, a.y - b.y, a.z - b.z);
-}
-inline __device__ void operator-=(float4 &a, float4 b) {
-  a = make_float4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
-}
-
-inline __device__ void operator*=(float4 &a, float4 b) {
-  a = make_float4(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
-}
 
 struct dim3 {
   unsigned int x, y, z;
@@ -692,16 +607,6 @@ __host__ __device__ dim4(
 
 //typedef __attribute__((device_builtin)) struct dim4 dim4;
 
-extern __device__ float length(float1 v);
-extern __device__ float length(float2 v);
-extern __device__ float length(float3 v);
-extern __device__ float length(float4 v);
-
-extern __device__ float dot(float  a, float  b);
-extern __device__ float dot(float1 a, float1 b);
-extern __device__ float dot(float2 a, float2 b);
-extern __device__ float dot(float3 a, float3 b);
-extern __device__ float dot(float4 a, float4 b);
 
 namespace std {
 template <class T> __host__ __device__ const T& max (const T& a, const T& b) {
@@ -736,7 +641,6 @@ extern __device__ float2 lerp(float2 a, float2 b, float w);
 extern __device__ float3 lerp(float3 a, float3 b, float w);
 extern __device__ float4 lerp(float4 a, float4 b, float w);
 
-extern __device__ float3 cross(float3 a, float3 b);
 
 extern __host__ __device__ float fminf ( float  x, float  y );
 extern __device__ float3 fminf ( float3  x, float3  y );
@@ -787,11 +691,6 @@ extern __device__ float1 saturate(float1 x);
 extern __device__ float2 saturate(float2 x);
 extern __device__ float3 saturate(float3 x);
 extern __device__ float4 saturate(float4 x);
-
-extern __device__ float normalize(float v);
-extern __device__ float2 normalize(float2 v);
-extern __device__ float3 normalize(float3 v);
-extern __device__ float4 normalize(float4 v);
 
 #define __saturatef saturate
 
@@ -953,6 +852,15 @@ extern __device__ int atomicAnd(int * address, int val);
 extern __device__ int atomicOr(int * address, int val);
 extern __device__ int atomicXor(int * address, int val);
 extern __device__ unsigned int atomicXor(unsigned int * address, unsigned int val);
+extern __device__ unsigned long long atomicXor(unsigned long long * address, unsigned long long val);
+extern __device__ unsigned long long atomicAnd(unsigned long long * address, unsigned long long val);
+extern __device__ unsigned long long atomicOr(unsigned long long * address, unsigned long long val);
+extern __device__ unsigned int atomicAnd(unsigned int * address, unsigned int val);
+extern __device__ unsigned int atomicOr(unsigned int * address, unsigned int val);
+extern __device__ unsigned long long atomicMin(unsigned long long * address, unsigned long long val);
+extern __device__ unsigned long long atomicMax(unsigned long long * address, unsigned long long val);
+extern __device__ long long atomicMin(long long * address, long long val);
+extern __device__ long long atomicMax(long long * address, long long val);
 extern __device__ int atomicAnd_system(int * address, int val);
 extern __device__ unsigned int atomicAnd_system(unsigned int * address, unsigned int val);
 extern __device__ int atomicOr_system(int * address, int val);

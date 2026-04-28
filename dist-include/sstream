@@ -3,33 +3,28 @@
 #include <string>
 
 namespace std {
-  struct stringstream {
+  struct stringstream : public istream {
     stringstream();
     stringstream(const char*);
     stringstream(const string&);
     string str() const;
     void str(const string&);
-    bool fail() const;
-    bool eof() const;
-    bool good() const;
-    bool bad() const;
     void clear();
-    explicit operator bool() const;
     template <typename T> stringstream& operator<<(const T&);
-    template <typename T> stringstream& operator>>(T&);
   };
-  struct ostringstream {
+  struct ostringstream : public ostream {
     ostringstream();
+    ostringstream(const string&);
     string str() const;
     void str(const string&);
-    template <typename T> ostringstream& operator<<(const T&);
+    void clear();
   };
-  struct istringstream {
+  struct istringstream : public istream {
     istringstream();
     istringstream(const char*);
     istringstream(const string&);
-    bool fail() const;
-    bool eof() const;
-    template <typename T> istringstream& operator>>(T&);
+    string str() const;
+    void str(const string&);
+    void clear();
   };
 }

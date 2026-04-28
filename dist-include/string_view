@@ -1,0 +1,22 @@
+#pragma once
+#include <string>
+
+namespace std {
+  struct string_view {
+    string_view();
+    string_view(const char*);
+    string_view(const char*, size_t);
+    string_view(const string&);
+    const char* data() const noexcept;
+    size_t size() const noexcept;
+    size_t length() const noexcept;
+    bool empty() const noexcept;
+    char operator[](size_t) const;
+    const char* begin() const;
+    const char* end() const;
+    string_view substr(size_t pos = 0, size_t count = -1) const;
+    int compare(string_view) const;
+  };
+  bool operator==(string_view, string_view);
+  bool operator!=(string_view, string_view);
+}

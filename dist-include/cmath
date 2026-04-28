@@ -23,6 +23,15 @@ __host__ __device__ long double sqrtl( long double arg );
 __host__ __device__ float  fabs( float n );
 __host__ __device__ double fabs( double n );
 __host__ __device__ long double fabs( long double n );
+
+__host__ __device__ float  log( float x );
+__host__ __device__ double log( double x );
+__host__ __device__ float  sin( float x );
+__host__ __device__ double sin( double x );
+__host__ __device__ float  cos( float x );
+__host__ __device__ double cos( double x );
+__host__ __device__ float  ceil( float x );
+__host__ __device__ double ceil( double x );
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif

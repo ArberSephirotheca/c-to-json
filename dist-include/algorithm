@@ -2,11 +2,15 @@ namespace std {
   template<class InputIt, class OutputIt, class UnaryOperation>
   OutputIt transform(InputIt first, InputIt last, OutputIt d_first, UnaryOperation unary_op);
   template<class ForwardIt>
-  struct _minmax_pair { ForwardIt first; ForwardIt second; };
+  struct __faial_minmax_pair { ForwardIt first; ForwardIt second; };
   template<class ForwardIt>
-  _minmax_pair<ForwardIt> minmax_element(ForwardIt first, ForwardIt last);
+  __faial_minmax_pair<ForwardIt> minmax_element(ForwardIt first, ForwardIt last);
   template<class ForwardIt>
   ForwardIt min_element(ForwardIt first, ForwardIt last);
+  template<class RandomIt>
+  void sort(RandomIt first, RandomIt last);
+  template<class RandomIt, class Compare>
+  void sort(RandomIt first, RandomIt last, Compare comp);
   template<class ForwardIt>
   ForwardIt max_element(ForwardIt first, ForwardIt last);
 

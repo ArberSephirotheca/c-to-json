@@ -11,6 +11,7 @@ void exit( int exit_code );
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 255
 int rand();
+long random(void);
 #define RAND_MAX 32767
 double atof(const char *nptr);
 int atoi(const char *nptr);

@@ -24,3 +24,4 @@ int fflush(FILE *stream);
 int getchar(void);
 int feof(FILE *stream);
 int fgetc(FILE *stream);
+int getc(FILE *stream);

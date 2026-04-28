@@ -216,7 +216,7 @@ extern __host__ __device__ float atanf(float x);
 /* C-2 */
 extern __device__ float __fdividef(float x, float y);
 extern __device__ double round(double x);
-extern __device__ double floor(double x);
+extern __host__ __device__ double floor(double x);
 extern __host__ __device__ float ceilf(float x);
 extern __host__ __device__ float floorf(float x);
 extern __host__ __device__ float fminf(float x, float y);
@@ -230,6 +230,8 @@ extern __device__ int __clz(int x);
 
 typedef unsigned short ushort;
 typedef unsigned int uint;
+typedef unsigned long ulong;
+typedef unsigned long long ullong;
 typedef long int int64_t;
 typedef unsigned long int uint64_t;
 
@@ -511,7 +513,18 @@ extern __device__ float3 cross(float3 a, float3 b);
 
 extern __host__ __device__ float fminf ( float  x, float  y );
 extern __device__ float3 fminf ( float3  x, float3  y );
-extern __device__ float fmaxf ( float  x, float  y );
+extern __host__ __device__ float fmaxf ( float  x, float  y );
+__host__ __device__ float coshf(float x);
+__host__ __device__ float sinhf(float x);
+__host__ __device__ float roundf(float x);
+__device__ double __drcp_rn(double x);
+__device__ unsigned int __float_as_uint(float x);
+__host__ __device__ double normcdf(double x);
+__host__ __device__ float normcdff(float x);
+__device__ int __shfl_up_sync(unsigned mask, int val, unsigned delta, int width = 32);
+__device__ float __shfl_up_sync(unsigned mask, float val, unsigned delta, int width = 32);
+__device__ int atomicExch_system(int * address, int val);
+__device__ unsigned int atomicExch_system(unsigned int * address, unsigned int val);
 extern __device__ float3 fmaxf ( float3  x, float3  y );
 __device__ __host__ double fmax ( double , double );
 
@@ -635,10 +648,12 @@ __device__ int atomicCAS(unsigned long long * address, unsigned long long val, u
 __device__ int atomicCAS(long long * address, long long val, long long val2);
 __device__ int atomicCAS(long int * address, long int val, long int val2);
 __device__ int atomicCAS(int * address, int val, int val2);
+__device__ unsigned int atomicCAS(unsigned int * address, unsigned int val, unsigned int val2);
 
 extern __device__ int atomicAnd(int * address, int val);
 extern __device__ int atomicOr(int * address, int val);
 extern __device__ int atomicXor(int * address, int val);
+extern __device__ unsigned int atomicXor(unsigned int * address, unsigned int val);
 extern __device__ int atomicMin(int * address, int val);
 extern __device__ unsigned int atomicMin(unsigned int * address, unsigned int val);
 extern __device__ int atomicMax(int * address, int val);
@@ -655,6 +670,7 @@ __device__ int atomicExch_block(int * address, int val);
 __device__ unsigned int atomicExch_block(unsigned int * address, unsigned int val);
 
 __device__ int atomicSub(int * address, int val);
+__device__ unsigned int atomicSub(unsigned int * address, unsigned int val);
 
 extern __device__ int __shfl_sync(unsigned mask, int val, int src_line, int width=warpSize);
 extern __device__ int __shfl_down_sync(unsigned mask, int var, unsigned detla, 

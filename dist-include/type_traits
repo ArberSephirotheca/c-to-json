@@ -8,6 +8,11 @@ namespace std {
   template <class T> struct remove_const          { typedef T type; };
   template <class T> struct remove_const<const T> { typedef T type; };
 
+  template <class T> struct is_lvalue_reference     { static constexpr bool value = false; };
+  template <class T> struct is_lvalue_reference<T&> { static constexpr bool value = true;  };
+
+  template <class T> struct is_nothrow_move_constructible { static constexpr bool value = true; };
+
   template <class T> struct is_integral { static constexpr bool value = false; };
   template <> struct is_integral<int>           { static constexpr bool value = true; };
   template <> struct is_integral<unsigned int>  { static constexpr bool value = true; };

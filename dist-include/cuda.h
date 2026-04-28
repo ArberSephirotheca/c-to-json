@@ -56,6 +56,11 @@ typedef unsigned long size_t;
 }
 #endif
 
+#ifndef _SSIZE_T_DEFINED
+typedef long ssize_t;
+#define _SSIZE_T_DEFINED
+#endif
+
 #include "stdlib.h"
 #include "stdio.h"
 #include "string.h"
@@ -246,6 +251,8 @@ extern __host__ __device__ float rintf(float x);
 extern __host__ __device__ double rint(double x);
 extern __host__ __device__ float truncf(float x);
 extern __host__ __device__ double trunc(double x);
+extern __host__ __device__ float nearbyintf(float x);
+extern __host__ __device__ double nearbyint(double x);
 extern __host__ __device__ int isinf(double x);
 extern __host__ __device__ int isinf(float x);
 extern __host__ __device__ int isnan(double x);
@@ -287,7 +294,19 @@ __device__ long long __float2ll_rd(float x);
 __device__ long long __float2ll_ru(float x);
 __device__ long long __float2ll_rn(float x);
 __device__ long long __float2ll_rz(float x);
+__device__ unsigned long long __double2ull_rd(double x);
+__device__ unsigned long long __double2ull_ru(double x);
+__device__ unsigned long long __double2ull_rn(double x);
+__device__ unsigned long long __double2ull_rz(double x);
+__device__ unsigned long long __float2ull_rd(float x);
+__device__ unsigned long long __float2ull_ru(float x);
+__device__ unsigned long long __float2ull_rn(float x);
+__device__ unsigned long long __float2ull_rz(float x);
 extern __host__ __device__ long double cbrtl(long double x);
+extern __host__ __device__ long double fabsl(long double x);
+extern __host__ __device__ long double powl(long double x, long double y);
+extern __host__ __device__ long double sinl(long double x);
+extern __host__ __device__ long double cosl(long double x);
 __device__ unsigned int __double2uint_rd(double x);
 __device__ unsigned int __double2uint_ru(double x);
 __device__ unsigned int __double2uint_rn(double x);
@@ -303,6 +322,38 @@ __device__ unsigned int __vabsdiffu2(unsigned int a, unsigned int b);
 __device__ unsigned int __vabsdiffu4(unsigned int a, unsigned int b);
 __device__ unsigned int __vabsss2(unsigned int a);
 __device__ unsigned int __vabsss4(unsigned int a);
+__device__ unsigned int __vaddss2(unsigned int a, unsigned int b);
+__device__ unsigned int __vaddss4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsubss2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsubss4(unsigned int a, unsigned int b);
+__device__ unsigned int __vaddus2(unsigned int a, unsigned int b);
+__device__ unsigned int __vaddus4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsubus2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsubus4(unsigned int a, unsigned int b);
+__device__ unsigned int __vavgs2(unsigned int a, unsigned int b);
+__device__ unsigned int __vavgs4(unsigned int a, unsigned int b);
+__device__ unsigned int __vavgu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vavgu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vminu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vminu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vmaxu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vmaxu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpeq2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpeq4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpne2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpne4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpgts2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmplts2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpges2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmples2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpgtu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpltu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpgeu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpleu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgts2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetlts2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetges2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetles2(unsigned int a, unsigned int b);
 __device__ unsigned int __vneg2(unsigned int a);
 __device__ unsigned int __vneg4(unsigned int a);
 __device__ unsigned int __vnegss2(unsigned int a);
@@ -322,6 +373,10 @@ extern __device__ float clamp(float f, float a, float b);
 
 /* INTEGER INTRINSICS */
 extern __device__ int __clz(int x);
+extern __device__ int __clzll(long long x);
+extern __device__ int __ffsll(long long x);
+extern __device__ int __popcll(unsigned long long x);
+extern __device__ int __popc(unsigned int x);
 
 
 typedef unsigned short ushort;
@@ -681,6 +736,7 @@ typedef float __half;
 typedef struct __half2
 {
     __half x, y;
+    __host__ __device__ __half2();
     __host__ __device__ __half2(__half, __half);
 } __half2;
 __host__ __device__ __half2 operator-(__half2, __half2);

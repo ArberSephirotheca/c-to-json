@@ -30,6 +30,10 @@ int puts(const char *s);
 int snprintf(char *str, size_t size, const char *format, ...);
 void perror(const char *s);
 FILE *freopen(const char *filename, const char *mode, FILE *stream);
+int remove(const char *pathname);
+int rename(const char *oldname, const char *newname);
+FILE *tmpfile(void);
+char *tmpnam(char *s);
 long ftell(FILE *stream);
 void rewind(FILE *stream);
 #define SEEK_SET 0

@@ -85,6 +85,8 @@ struct wostream {
 };
 
 ostream& endl (ostream& os);
+ostream& flush (ostream& os);
+ostream& ends (ostream& os);
 extern ostream cout;
 extern wostream wcout;
 extern ostream cerr;

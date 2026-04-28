@@ -1,5 +1,11 @@
 #pragma once
+
 namespace std {
-  template <class InputIt, class T>
-  T accumulate(InputIt first, InputIt last, T init);
+  template <class It, class T> T accumulate(It first, It last, T init);
+  template <class It, class T, class Op> T accumulate(It first, It last, T init, Op op);
+  template <class It, class OutIt> OutIt partial_sum(It first, It last, OutIt out);
+  template <class It, class OutIt, class Op> OutIt partial_sum(It first, It last, OutIt out, Op op);
+  template <class It, class T> T inner_product(It first1, It last1, It first2, T init);
+  template <class It> void iota(It first, It last, int value);
+  template <class It, class OutIt> OutIt adjacent_difference(It first, It last, OutIt out);
 }

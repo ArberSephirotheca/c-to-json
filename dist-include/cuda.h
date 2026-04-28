@@ -156,6 +156,7 @@ __device__ bool __is_pow2(int);
 #define NULL 0
 
 #define __NOP ((void) 1)
+#define __align__(N) __attribute__((aligned(N)))
 #define  __non_temporal_loads_begin()     __NOP
 #define  __non_temporal_loads_end()       __NOP
 #define  __invariant(X)                   __NOP
@@ -290,6 +291,18 @@ __device__ int __float2int_rd(float x);
 __device__ int __float2int_ru(float x);
 __device__ int __float2int_rn(float x);
 __device__ int __float2int_rz(float x);
+__device__ float __int2float_rd(int x);
+__device__ float __int2float_ru(int x);
+__device__ float __int2float_rn(int x);
+__device__ float __int2float_rz(int x);
+__device__ float __uint2float_rd(unsigned int x);
+__device__ float __uint2float_ru(unsigned int x);
+__device__ float __uint2float_rn(unsigned int x);
+__device__ float __uint2float_rz(unsigned int x);
+__device__ double __int2double_rn(int x);
+__device__ double __uint2double_rn(unsigned int x);
+__device__ double __ll2double_rn(long long x);
+__device__ double __ull2double_rn(unsigned long long x);
 __device__ unsigned int __float2uint_rd(float x);
 __device__ unsigned int __float2uint_ru(float x);
 __device__ unsigned int __float2uint_rn(float x);
@@ -358,6 +371,26 @@ __device__ unsigned int __vsetgts2(unsigned int a, unsigned int b);
 __device__ unsigned int __vsetlts2(unsigned int a, unsigned int b);
 __device__ unsigned int __vsetges2(unsigned int a, unsigned int b);
 __device__ unsigned int __vsetles2(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpges4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmples4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpgts4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmplts4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpgeu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpleu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpgtu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vcmpltu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetges4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetles4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetgts4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetlts4(unsigned int a, unsigned int b);
+__device__ unsigned int __vseteq2(unsigned int a, unsigned int b);
+__device__ unsigned int __vseteq4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetne2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsetne4(unsigned int a, unsigned int b);
+__device__ unsigned int __vsadu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vsadu4(unsigned int a, unsigned int b);
+__device__ unsigned int __vhaddu2(unsigned int a, unsigned int b);
+__device__ unsigned int __vhaddu4(unsigned int a, unsigned int b);
 __device__ unsigned int __vneg2(unsigned int a);
 __device__ unsigned int __vneg4(unsigned int a);
 __device__ unsigned int __vnegss2(unsigned int a);
@@ -371,6 +404,37 @@ __device__ unsigned int __vmaxs4(unsigned int a, unsigned int b);
 #define cudaComputeModeDefault    0
 #define cudaComputeModeExclusive  1
 #define cudaComputeModeExclusiveProcess 3
+
+#ifndef ULLONG_MAX
+#define ULLONG_MAX 18446744073709551615ULL
+#endif
+#ifndef LLONG_MAX
+#define LLONG_MAX 9223372036854775807LL
+#endif
+#ifndef LLONG_MIN
+#define LLONG_MIN (-LLONG_MAX-1)
+#endif
+#ifndef SHRT_MAX
+#define SHRT_MAX 32767
+#endif
+#ifndef SHRT_MIN
+#define SHRT_MIN (-32768)
+#endif
+#ifndef USHRT_MAX
+#define USHRT_MAX 65535
+#endif
+#ifndef UINT_MAX
+#define UINT_MAX 4294967295U
+#endif
+#ifndef SCHAR_MIN
+#define SCHAR_MIN (-128)
+#endif
+#ifndef SCHAR_MAX
+#define SCHAR_MAX 127
+#endif
+#ifndef UCHAR_MAX
+#define UCHAR_MAX 255
+#endif
 
 /* cuda_vectors.h */
 extern __device__ float clamp(float f, float a, float b);

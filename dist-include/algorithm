@@ -17,6 +17,18 @@ namespace std {
   ForwardIt unique(ForwardIt first, ForwardIt last);
   template<class ForwardIt>
   void reverse(ForwardIt first, ForwardIt last);
+  template<class BiIt, class OutIt>
+  OutIt reverse_copy(BiIt first, BiIt last, OutIt out);
+  template<class It, class T>
+  size_t count(It first, It last, const T& value);
+  template<class It, class Pred>
+  size_t count_if(It first, It last, Pred p);
+  template<class It, class Pred>
+  bool all_of(It first, It last, Pred p);
+  template<class It, class Pred>
+  bool any_of(It first, It last, Pred p);
+  template<class It, class Pred>
+  bool none_of(It first, It last, Pred p);
   template<class ForwardIt>
   bool is_sorted(ForwardIt first, ForwardIt last);
   template<class ForwardIt, class T>

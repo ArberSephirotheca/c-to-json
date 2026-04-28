@@ -87,3 +87,5 @@ extern ostream cerr;
 #include <string>
 #include <utility>
 #include <tuple>
+#include <algorithm>
+#include <new>

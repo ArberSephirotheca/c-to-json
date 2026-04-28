@@ -1,1 +1,19 @@
 #pragma once
+
+namespace std {
+  struct nothrow_t {};
+  extern const nothrow_t nothrow;
+  class bad_alloc {
+  public:
+    bad_alloc() noexcept;
+    const char* what() const noexcept;
+  };
+}
+
+using std::nothrow;
+using std::nothrow_t;
+
+void* operator new(size_t, const std::nothrow_t&) noexcept;
+void* operator new[](size_t, const std::nothrow_t&) noexcept;
+void operator delete(void*, const std::nothrow_t&) noexcept;
+void operator delete[](void*, const std::nothrow_t&) noexcept;

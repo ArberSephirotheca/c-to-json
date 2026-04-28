@@ -1,0 +1,16 @@
+#pragma once
+#include <iostream>
+
+namespace std {
+  struct fstream {
+    fstream();
+    fstream(const char *filename, ios_base::openmode mode = ios_base::in);
+    void open(const char *filename, ios_base::openmode mode = ios_base::in);
+    bool is_open() const;
+    void close();
+    bool eof() const;
+    explicit operator bool() const;
+    template <typename T> fstream& operator<<(const T&);
+    template <typename T> fstream& operator>>(T&);
+  };
+}

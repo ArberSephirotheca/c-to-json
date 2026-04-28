@@ -2,10 +2,35 @@
 #include "iostream"
 namespace std {
   struct string {
+    typedef char* iterator;
+    typedef const char* const_iterator;
     string();
     string(const char*);
+    string(const char*, size_t n);
     string(const string&);
+    string(size_t n, char c);
+    string(const string& other, size_t pos, size_t count = npos);
     size_t length() const;
+    size_t size() const;
+    bool empty() const;
+    void clear();
+    void resize(size_t n);
+    void resize(size_t n, char c);
+    void reserve(size_t n);
+    void push_back(char c);
+    string& operator+=(const string&);
+    string& operator+=(const char*);
+    string& operator+=(char);
+    iterator begin();
+    iterator end();
+    const_iterator begin() const;
+    const_iterator end() const;
+    string substr(size_t pos = 0, size_t count = npos) const;
+    const char* data() const;
+    char& back();
+    const char& back() const;
+    char& front();
+    const char& front() const;
     string operator+ (const string&) const;
     string& operator= (const string&);
     char operator[]( size_t pos ) const;

@@ -23,7 +23,7 @@ __device__ __host__ long long int clock64();
 int gettimeofday(struct timeval * tv, struct timezone * tz);
 time_t time( time_t *destTime );
 typedef double clock_t;
-clock_t clock(void);
+__host__ __device__ clock_t clock(void);
 void timeradd(struct timeval *a, struct timeval *b, struct timeval *res);
 void timersub(struct timeval *a, struct timeval *b, struct timeval *res);
 void timerclear(struct timeval *tvp);

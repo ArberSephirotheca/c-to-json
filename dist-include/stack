@@ -1,0 +1,19 @@
+#pragma once
+// Minimal shadow for <stack>. The real header chains through <deque>
+// and reaches libstdc++ internals; intercept here.
+#include <deque>
+
+namespace std {
+
+template <class T, class Container = deque<T>>
+struct stack {
+    stack();
+    void push(const T&);
+    void pop();
+    T& top();
+    const T& top() const;
+    size_t size() const;
+    bool empty() const;
+};
+
+}  // namespace std

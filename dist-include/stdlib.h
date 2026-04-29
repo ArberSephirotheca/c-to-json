@@ -15,6 +15,7 @@ long strtol(const char *nptr, char **endptr, int base);
 long long strtoll(const char *nptr, char **endptr, int base);
 double strtod(const char *nptr, char **endptr);
 float strtof(const char *nptr, char **endptr);
+long double strtold(const char *nptr, char **endptr);
 __device__ __host__ void free( void* ptr );
 void exit( int exit_code );
 #define EXIT_SUCCESS 0

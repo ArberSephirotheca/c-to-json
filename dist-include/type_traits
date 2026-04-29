@@ -138,6 +138,24 @@ namespace std {
   template <class T> using make_signed_t = typename make_signed<T>::type;
   template <bool B, class T, class F> using conditional_t = typename conditional<B, T, F>::type;
 
+  /* result_of (deprecated in C++20 but referenced by older third-party
+     headers like clipp.h) and invoke_result. We can't compute the
+     callable's return type without real overload resolution; void is
+     enough to satisfy parsing. */
+  template <class> struct result_of;
+  template <class F, class... Args> struct result_of<F(Args...)> { typedef void type; };
+  template <class F, class... Args>
+  struct invoke_result { typedef void type; };
+  template <class F, class... Args>
+  using invoke_result_t = typename invoke_result<F, Args...>::type;
+
+  template <class T> struct is_fundamental {
+    static constexpr bool value = is_arithmetic<T>::value || is_void<T>::value;
+    constexpr operator bool() const { return value; }
+    constexpr bool operator()() const { return value; }
+  };
+  template <class T> constexpr bool is_fundamental_v = is_fundamental<T>::value;
+
   /* C++17 _v variable templates */
   template <class T, class U> constexpr bool is_same_v = is_same<T, U>::value;
   template <class T> constexpr bool is_integral_v = is_integral<T>::value;

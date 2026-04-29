@@ -77,7 +77,12 @@ namespace std {
   struct piecewise_construct_t {};
   constexpr piecewise_construct_t piecewise_construct{};
 
-  template <class T> typename remove_reference<T>::type&& declval() noexcept;
+  // declval must preserve reference qualifiers via reference collapsing
+  // (T&& collapses to T& if T is itself an lvalue ref, T&& otherwise).
+  // Returning `remove_reference<T>::type&&` unconditionally as we did
+  // before broke any code that wrote `declval<U&>()` and expected an
+  // lvalue ref back — notably robin_hood.h's pair-from-tuple ctor.
+  template <class T> T&& declval() noexcept;
 
   template <class T> struct hash {
     size_t operator()(const T&) const noexcept;

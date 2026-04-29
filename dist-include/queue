@@ -1,0 +1,33 @@
+#pragma once
+// Minimal shadow for <queue>. Intercepts the system header so it
+// doesn't chain into bits/stl_heap.h → bits/move.h → libstdc++
+// internals. Diamond / sequence_set.h includes this header but doesn't
+// actually use queue/priority_queue at the kernel level.
+#include <deque>
+
+namespace std {
+
+template <class T, class Container = deque<T>>
+struct queue {
+    queue();
+    void push(const T&);
+    void pop();
+    T& front();
+    const T& front() const;
+    T& back();
+    const T& back() const;
+    size_t size() const;
+    bool empty() const;
+};
+
+template <class T, class Container = deque<T>, class Compare = void>
+struct priority_queue {
+    priority_queue();
+    void push(const T&);
+    void pop();
+    const T& top() const;
+    size_t size() const;
+    bool empty() const;
+};
+
+}  // namespace std

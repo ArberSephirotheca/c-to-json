@@ -1,0 +1,31 @@
+#pragma once
+// Minimal shadow for <deque>. Intercepts the system header so its
+// dependence on libstdc++ internals (__and_, __conditional_t) doesn't
+// reach our shadow std/.
+#include <cstddef>
+
+namespace std {
+
+template <class T, class Alloc = void>
+struct deque {
+    deque();
+    deque(size_t);
+    deque(size_t, const T&);
+    deque(const deque&);
+    deque& operator=(const deque&);
+    void push_front(const T&);
+    void push_back(const T&);
+    void pop_front();
+    void pop_back();
+    T& front();
+    const T& front() const;
+    T& back();
+    const T& back() const;
+    T& operator[](size_t);
+    const T& operator[](size_t) const;
+    size_t size() const;
+    bool empty() const;
+    void clear();
+};
+
+}  // namespace std

@@ -1,13 +1,26 @@
 #pragma once
 #include "iostream"
 namespace std {
-  template <class CharT> struct basic_string {
+  // basic_string in real C++ takes (CharT, Traits, Allocator). clipp.h
+  // and other older third-party code spell it as `basic_string<C,T,A>`.
+  template <class CharT, class Traits = void, class Allocator = void>
+  struct basic_string {
+    typedef const CharT* const_iterator;
+    typedef CharT*       iterator;
     basic_string();
     basic_string(const CharT*);
     size_t size() const;
     size_t length() const;
     const CharT* c_str() const;
     const CharT* data() const;
+    const_iterator begin() const;
+    const_iterator end() const;
+    basic_string& append(const basic_string&);
+    basic_string& append(const CharT*);
+    basic_string& append(size_t, CharT);
+    basic_string& operator+=(const basic_string&);
+    basic_string& operator+=(const CharT*);
+    basic_string& operator+=(CharT);
   };
   template <class CharT> struct basic_string_view {
     basic_string_view();
@@ -73,6 +86,8 @@ namespace std {
     static constexpr size_t npos = -1;
     string& replace(size_t pos, size_t count, const std::string& str);
     string& append(const string& str, size_t pos=0, size_t count=npos);
+    string& append(const char*);
+    string& append(size_t count, char ch);
     int compare(const string&) const;
     int compare(const char*) const;
   };

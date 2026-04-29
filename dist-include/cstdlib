@@ -13,8 +13,12 @@ namespace std {
   using ::atoll;
   using ::atof;
   using ::strtol;
+  using ::strtoll;
   using ::strtoul;
+  using ::strtoull;
   using ::strtod;
+  using ::strtof;
+  using ::strtold;
   using ::rand;
   using ::srand;
   using ::abs;

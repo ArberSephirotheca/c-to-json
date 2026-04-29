@@ -73,6 +73,31 @@ namespace std {
 
   void* align(size_t alignment, size_t size, void*& ptr, size_t& space);
 
+  template <class T> T* addressof(T& arg) noexcept;
+  template <class T> const T* addressof(const T&&) = delete;
+
+  // auto_ptr was removed in C++17 but older third-party code (e.g.
+  // diamond's masking.h) still references it.
+  template <class T>
+  struct auto_ptr {
+    auto_ptr();
+    explicit auto_ptr(T*);
+    auto_ptr(auto_ptr&);
+    ~auto_ptr();
+    T* get() const;
+    T* release();
+    void reset(T* = nullptr);
+    T& operator*() const;
+    T* operator->() const;
+  };
+
+  template <class T> struct enable_shared_from_this {
+    shared_ptr<T> shared_from_this();
+    shared_ptr<const T> shared_from_this() const;
+    weak_ptr<T> weak_from_this();
+    weak_ptr<const T> weak_from_this() const;
+  };
+
   template <class T1, class T2>
   bool operator==(const unique_ptr<T1>&, const unique_ptr<T2>&);
   template <class T1, class T2>

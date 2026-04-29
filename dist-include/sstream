@@ -3,7 +3,11 @@
 #include <string>
 
 namespace std {
-  struct stringstream : public istream {
+  // stringstream is bidirectional in real STL — inheriting from both
+  // istream and ostream lets users `s << x` AND `s >> x`. Inheriting
+  // from only one breaks code that uses iomanip manipulators (`s <<
+  // setw(...) << fixed`) since those resolve to ostream overloads.
+  struct stringstream : public istream, public ostream {
     stringstream();
     stringstream(const char*);
     stringstream(const string&);
@@ -11,6 +15,7 @@ namespace std {
     void str(const string&);
     void clear();
     template <typename T> stringstream& operator<<(const T&);
+    stringstream& operator<<(ostream& (*)(ostream&));
   };
   struct ostringstream : public ostream {
     ostringstream();

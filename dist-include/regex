@@ -1,0 +1,60 @@
+#pragma once
+// Minimal shadow for <regex>. The real header chains through <locale>
+// → <bits/localefwd.h> → <iosfwd> → libstdc++ internals; intercept
+// here. Only the symbols cxxopts.hpp / similar callers reference are
+// provided.
+#include <string>
+
+namespace std {
+
+template <class CharT>
+struct basic_regex {
+    basic_regex();
+    basic_regex(const CharT*);
+    basic_regex(const basic_string<CharT>&);
+};
+
+using regex = basic_regex<char>;
+using wregex = basic_regex<wchar_t>;
+
+// Stand-in for sub_match. Real STL exposes a richer type, but cxxopts
+// just needs str(), length(), and conversion to bool/string.
+template <class BiIter>
+struct sub_match {
+    bool matched;
+    BiIter first;
+    BiIter second;
+    string str() const;
+    size_t length() const;
+    // Non-explicit so cxxopts can write `desc.negative = match[1];`
+    // where desc.negative is bool — a real sub_match has explicit, but
+    // we don't enforce that here because parsing is the goal.
+    operator bool() const;
+    operator string() const;
+};
+
+template <class BiIter, class Alloc = void>
+struct match_results {
+    match_results();
+    bool ready() const;
+    bool empty() const;
+    size_t size() const;
+    size_t length(size_t = 0) const;
+    size_t position(size_t = 0) const;
+    string str(size_t = 0) const;
+    const sub_match<BiIter>& operator[](size_t) const;
+};
+
+using cmatch = match_results<const char*>;
+using smatch = match_results<typename basic_string<char>::const_iterator>;
+
+template <class CharT>
+bool regex_match(const CharT*, const basic_regex<CharT>&);
+template <class CharT, class BiIter>
+bool regex_match(const CharT*, match_results<BiIter>&, const basic_regex<CharT>&);
+template <class CharT>
+bool regex_match(const basic_string<CharT>&, const basic_regex<CharT>&);
+template <class CharT, class BiIter>
+bool regex_match(const basic_string<CharT>&, match_results<BiIter>&, const basic_regex<CharT>&);
+
+}  // namespace std

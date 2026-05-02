@@ -1,0 +1,116 @@
+//===--- LaunchAnalysis.h - CUDA kernel-launch analysis ------------------===//
+//
+// Shared analysis for CUDA kernel-launch sites. Walks a TU and records
+// every triple-bracket and runtime-API launch in a structured form that
+// can be consumed by multiple emitters (cu-launch-params' string-shaped
+// JSON; c-to-json's AST-shaped LaunchParam nodes).
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef C_TO_JSON_LAUNCH_ANALYSIS_H
+#define C_TO_JSON_LAUNCH_ANALYSIS_H
+
+#include "clang/AST/ASTContext.h"
+#include "clang/AST/Decl.h"
+#include "clang/AST/Expr.h"
+#include "clang/Basic/SourceLocation.h"
+
+#include <string>
+#include <vector>
+
+namespace cuda_launch {
+
+// Per-axis dim3 state at a launch site. Each axis Expr* is either:
+//   * a real source Expr (e.g. an IntegerLiteral, a DeclRefExpr) we tracked
+//     to that axis via local-var resolution / field-store overlay, or
+//   * null, meaning "no tracked expression". With Escaped=false this means
+//     the axis defaults to 1 (per dim3's ctor); with Escaped=true the
+//     emitter should produce a symbolic var.<axis> form.
+struct Dim3Axes {
+  const clang::Expr *X = nullptr;
+  const clang::Expr *Y = nullptr;
+  const clang::Expr *Z = nullptr;
+
+  // True iff we recognised the value as a dim3 (whether via inline
+  // construction or via a local var). False means the caller should fall
+  // back to scalar treatment: x = the original Expr, y = z = 1.
+  bool Resolved = false;
+
+  // True iff the local var was potentially mutated via an external call
+  // (passed by non-const reference, address-taken, etc.) before the
+  // launch. Combined with axis = null, the emitter prefers a symbolic
+  // var.<axis> over the misleading "1" default.
+  bool Escaped = false;
+
+  // Source name of the var. Populated when the dim3 was resolved through
+  // a local var (Resolved=true and the path went through DeclRefExpr ->
+  // VarDecl). Used by emitters for the symbolic form when Escaped.
+  std::string VarName;
+};
+
+// One launch site.
+struct LaunchRecord {
+  enum class Form { TripleBracket, RuntimeAPI };
+  Form LaunchForm = Form::TripleBracket;
+
+  // For RuntimeAPI launches, the API function name
+  // ("cudaLaunchKernel" / "cudaLaunchCooperativeKernel"). Empty for
+  // triple-bracket launches.
+  std::string LaunchAPI;
+
+  // The resolved kernel callee. Always non-null for emitted records;
+  // unresolved-callee launches go in LaunchAnalysisResult::Warnings
+  // instead.
+  const clang::FunctionDecl *Kernel = nullptr;
+
+  // The enclosing host function (best-effort; lambda's operator() is
+  // skipped in favour of the nearest named ancestor). May be null.
+  const clang::FunctionDecl *HostFunction = nullptr;
+
+  // The launch expression's begin loc, mapped to its expansion location
+  // so macro-wrapped launches map to the use site.
+  clang::SourceLocation Loc;
+
+  Dim3Axes Grid;
+  Dim3Axes Block;
+
+  // SharedMem / Stream are the original config args. Null when not
+  // present in the source. v1 emits "0" with value 0 in that case.
+  const clang::Expr *SharedMem = nullptr;
+  const clang::Expr *Stream = nullptr;
+
+  // Kernel call args, in source order. For runtime-API launches whose
+  // void** args[] aggregate isn't statically inspectable, this is empty
+  // (the emitter is expected to surface that fact via a notes-style
+  // field of its own choosing).
+  std::vector<const clang::Expr *> Args;
+};
+
+// One launch site we couldn't analyse to completion. Currently the only
+// kind is "callee couldn't be resolved to a FunctionDecl" — function
+// pointers, template parameters of function-pointer type, helper-wrapped
+// launches, etc.
+struct LaunchWarning {
+  enum class Kind { UnresolvedKernelCallee };
+  Kind Reason = Kind::UnresolvedKernelCallee;
+  clang::SourceLocation Loc;
+  const clang::FunctionDecl *HostFunction = nullptr;
+  // Populated for runtime-API form ("cudaLaunchKernel" etc.). Empty for
+  // triple-bracket launches.
+  std::string API;
+};
+
+struct LaunchAnalysisResult {
+  std::vector<LaunchRecord> Launches;
+  std::vector<LaunchWarning> Warnings;
+};
+
+// Walk the TU's translation unit decl and analyse every launch site.
+// Walks template instantiations so launches inside templated host
+// functions resolve to concrete callees rather than dependent
+// unresolved-lookups.
+LaunchAnalysisResult analyzeLaunches(clang::ASTContext &Ctx);
+
+} // namespace cuda_launch
+
+#endif // C_TO_JSON_LAUNCH_ANALYSIS_H

@@ -18,6 +18,7 @@ set(APP_SRC
 
 set(LAUNCH_PARAMS_SRC
   LaunchParams.cpp
+  LaunchAnalysis.cpp
 )
 
 # remove trailing whitespaces

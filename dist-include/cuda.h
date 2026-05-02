@@ -21,7 +21,16 @@
 #define __global__ __attribute__((global))
 #define __host__ __attribute__((host))
 #define __shared__ __attribute__((shared))
-#define __managed__ __attribute__((managed))
+/* Real CUDA's __managed__ declares unified memory accessible from
+ * both host and device. Clang doesn't accept `managed` in the GNU
+ * __attribute__ form (-Wignored-attributes) and has no equivalent
+ * GNU/[[clang::]] spelling we can reach from a header. The next-best
+ * approximation for AST analysis is `__device__`: device code can
+ * read/write the variable, and clang permits host-side references
+ * to __device__ vars without an error in non-RDC mode (they'd resolve
+ * to a runtime symbol). Good enough — we don't simulate the unified
+ * memory semantics, only need both sides to parse. */
+#define __managed__ __device__
 #define __builtin__ __attribute__((device_builtin))
 #define __forceinline__ 
 #define __launch_bounds__(...)

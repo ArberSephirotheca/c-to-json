@@ -45,20 +45,43 @@ namespace std {
     using type = const typename tuple_element<I, T>::type;
   };
 
+  // get / move / forward carry stub bodies (rather than bare
+  // declarations) so -Wundefined-inline doesn't fire when a TU
+  // instantiates them. constexpr makes them implicitly inline and
+  // clang requires inline functions to be defined in any TU that
+  // references them. The bodies are reinterpret/static casts; they
+  // never execute since this shim is consumed only by the c-to-json
+  // AST walker, not by the runtime.
   template <size_t I, class... Ts>
-  constexpr __host__ __device__ tuple_element_t<I, tuple<Ts...>>& get(tuple<Ts...>&) noexcept;
+  constexpr __host__ __device__ tuple_element_t<I, tuple<Ts...>>& get(tuple<Ts...>& t) noexcept {
+    return reinterpret_cast<tuple_element_t<I, tuple<Ts...>>&>(t);
+  }
   template <size_t I, class... Ts>
-  constexpr __host__ __device__ const tuple_element_t<I, tuple<Ts...>>& get(const tuple<Ts...>&) noexcept;
+  constexpr __host__ __device__ const tuple_element_t<I, tuple<Ts...>>& get(const tuple<Ts...>& t) noexcept {
+    return reinterpret_cast<const tuple_element_t<I, tuple<Ts...>>&>(t);
+  }
   template <size_t I, class... Ts>
-  constexpr __host__ __device__ tuple_element_t<I, tuple<Ts...>>&& get(tuple<Ts...>&&) noexcept;
+  constexpr __host__ __device__ tuple_element_t<I, tuple<Ts...>>&& get(tuple<Ts...>&& t) noexcept {
+    return reinterpret_cast<tuple_element_t<I, tuple<Ts...>>&&>(t);
+  }
   template <class T1, class T2>
-  constexpr __host__ __device__ T1& get(pair<T1, T2>&) noexcept;
+  constexpr __host__ __device__ T1& get(pair<T1, T2>& p) noexcept {
+    return reinterpret_cast<T1&>(p);
+  }
   template <class T1, class T2>
-  constexpr __host__ __device__ const T1& get(const pair<T1, T2>&) noexcept;
+  constexpr __host__ __device__ const T1& get(const pair<T1, T2>& p) noexcept {
+    return reinterpret_cast<const T1&>(p);
+  }
 
-  template <class T> constexpr __host__ __device__ T&& move(T& a) noexcept;
-  template <class T> constexpr __host__ __device__ T&& forward(typename remove_reference<T>::type& a) noexcept;
-  template <class T> constexpr __host__ __device__ T&& forward(typename remove_reference<T>::type&& a) noexcept;
+  template <class T> constexpr __host__ __device__ T&& move(T& a) noexcept {
+    return static_cast<T&&>(a);
+  }
+  template <class T> constexpr __host__ __device__ T&& forward(typename remove_reference<T>::type& a) noexcept {
+    return static_cast<T&&>(a);
+  }
+  template <class T> constexpr __host__ __device__ T&& forward(typename remove_reference<T>::type&& a) noexcept {
+    return static_cast<T&&>(a);
+  }
 
   template <class... Ts> tuple<Ts&...> tie(Ts&... args);
   template <class... Ts, class... Us>

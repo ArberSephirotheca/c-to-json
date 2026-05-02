@@ -1872,3 +1872,247 @@ void JSONNodeDumper::visitVerbatimLineComment(
     const comments::VerbatimLineComment *C, const comments::FullComment *) {
   JOS.attribute("text", C->getText());
 }
+
+//===----------------------------------------------------------------------===//
+// JSONDumper: TU-tail launch-param emission.
+//
+// After the regular AST walk over a TranslationUnitDecl finishes, append one
+// {"kind": "LaunchParam", ...} entry per CUDA launch site (and per warning)
+// to TU.inner[]. Expression slots (grid/block/shared_mem/stream/args) carry
+// resolved AST subtrees, with synthesis where the source has no real node
+// (default-ctor + field stores, escape, default-1 axes).
+//===----------------------------------------------------------------------===//
+
+void JSONDumper::Visit(const Decl *D, bool VisitLocs) {
+  if (D && isa<TranslationUnitDecl>(D)) {
+    NodeDumper.AddChild([this, D, VisitLocs] {
+      NodeDumper.Visit(D);
+      ConstDeclVisitor<JSONDumper>::Visit(D);
+      for (const auto *A : D->attrs())
+        BaseTraverser::Visit(A);
+      if (const comments::FullComment *Comment =
+              D->getASTContext().getLocalCommentForDeclUncached(D))
+        BaseTraverser::Visit(Comment, Comment);
+      dumpDeclContext(cast<DeclContext>(D));
+      emitLaunchParams(D->getASTContext());
+      (void)VisitLocs;
+    });
+    return;
+  }
+  BaseTraverser::Visit(D, VisitLocs);
+}
+
+void JSONDumper::emitLaunchParams(ASTContext &Ctx) {
+  // The analysis result is local; AddChild queues the per-launch lambdas
+  // into Pending and they run *deferred* during the parent's final drain
+  // (after this function returns). Capture R/W by value so the lambdas
+  // don't end up reading destroyed records — Expr* / FunctionDecl* fields
+  // alias into the AST, which outlives this function, so the copy is cheap
+  // and safe.
+  cuda_launch::LaunchAnalysisResult Result = cuda_launch::analyzeLaunches(Ctx);
+  for (auto &R : Result.Launches)
+    NodeDumper.AddChild(
+        [this, R = std::move(R), &Ctx] { emitLaunchParam(R, Ctx); });
+  for (auto &W : Result.Warnings)
+    NodeDumper.AddChild(
+        [this, W = std::move(W)] { emitLaunchWarning(W); });
+}
+
+void JSONDumper::emitLaunchParam(const cuda_launch::LaunchRecord &R,
+                                 ASTContext &Ctx) {
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "LaunchParam");
+  JOS.attributeObject("loc", [&] { NodeDumper.writeSourceLocation(R.Loc); });
+  JOS.attributeObject("range",
+                      [&] { NodeDumper.writeSourceRange(SourceRange(R.Loc)); });
+  if (R.LaunchForm == cuda_launch::LaunchRecord::Form::RuntimeAPI)
+    JOS.attribute("launch_api", R.LaunchAPI);
+  if (R.Kernel)
+    JOS.attribute("kernel", NodeDumper.createBareDeclRef(R.Kernel));
+  if (R.HostFunction)
+    JOS.attribute("host_function",
+                  NodeDumper.createBareDeclRef(R.HostFunction));
+
+  if (R.Kernel) {
+    if (const TemplateArgumentList *TAL =
+            R.Kernel->getTemplateSpecializationArgs()) {
+      JOS.attributeArray("template_args", [&] {
+        for (unsigned I = 0, N = TAL->size(); I < N; ++I) {
+          JOS.objectBegin();
+          NodeDumper.Visit(TAL->get(I));
+          JOS.objectEnd();
+        }
+      });
+    }
+  }
+
+  emitDim3Slot("grid", R.Grid, Ctx);
+  emitDim3Slot("block", R.Block, Ctx);
+  emitExprSlot("shared_mem", R.SharedMem, Ctx, /*DefaultValue=*/0);
+  emitExprSlot("stream", R.Stream, Ctx, /*DefaultValue=*/0);
+
+  if (R.LaunchForm == cuda_launch::LaunchRecord::Form::RuntimeAPI) {
+    JOS.attribute("notes",
+                  "cudaLaunchKernel: kernel-arg aggregate not inspected");
+    JOS.attributeArray("args", [] {});
+  } else {
+    for (const Expr *A : R.Args)
+      NodeDumper.AddChild("args",
+                          [this, A, &Ctx] { emitResolvedExprBody(A, Ctx); });
+  }
+}
+
+void JSONDumper::emitLaunchWarning(const cuda_launch::LaunchWarning &W) {
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "LaunchParamWarning");
+  JOS.attributeObject("loc", [&] { NodeDumper.writeSourceLocation(W.Loc); });
+  JOS.attribute("reason", "unresolved_kernel_callee");
+  if (!W.API.empty())
+    JOS.attribute("launch_api", W.API);
+  if (W.HostFunction)
+    JOS.attribute("host_function",
+                  NodeDumper.createBareDeclRef(W.HostFunction));
+}
+
+void JSONDumper::emitDim3Slot(StringRef Label, const cuda_launch::Dim3Axes &A,
+                              ASTContext &Ctx) {
+  NodeDumper.AddSingleChild(Label, [this, &A, &Ctx] {
+    if (!A.Resolved) {
+      // Scalar-fallback: x = original expr (or default 1 if absent),
+      // y = z = 1.
+      auto &JOS = NodeDumper.JOS;
+      JOS.attribute("kind", "CXXConstructExpr");
+      JOS.attribute("type", llvm::json::Object{{"qualType", "dim3"}});
+      NodeDumper.AddChild([this, &A, &Ctx] {
+        if (A.Original)
+          emitResolvedExprBody(A.Original, Ctx);
+        else
+          emitSyntheticIntegerLiteralBody(1);
+      });
+      NodeDumper.AddChild(
+          [this] { emitSyntheticIntegerLiteralBody(1); });
+      NodeDumper.AddChild(
+          [this] { emitSyntheticIntegerLiteralBody(1); });
+      return;
+    }
+    emitSyntheticDim3CtorBody(A, Ctx);
+  });
+}
+
+void JSONDumper::emitExprSlot(StringRef Label, const Expr *E, ASTContext &Ctx,
+                              int64_t DefaultValue) {
+  NodeDumper.AddSingleChild(Label, [this, E, &Ctx, DefaultValue] {
+    if (!E) {
+      emitSyntheticIntegerLiteralBody(DefaultValue);
+      return;
+    }
+    emitResolvedExprBody(E, Ctx);
+  });
+}
+
+void JSONDumper::emitResolvedExprBody(const Expr *E, ASTContext &Ctx) {
+  if (!E) {
+    emitSyntheticIntegerLiteralBody(0);
+    return;
+  }
+
+  // Strip CXXDefaultArgExpr so the literal default flows through.
+  if (const auto *DAE = dyn_cast<CXXDefaultArgExpr>(E))
+    E = DAE->getExpr();
+
+  // (1) Const-fold to an IntegerLiteral when possible.
+  Expr::EvalResult ER;
+  if (!E->getType()->isPointerType() && E->EvaluateAsInt(ER, Ctx) &&
+      ER.Val.isInt()) {
+    llvm::APSInt I = ER.Val.getInt();
+    int64_t V = I.isSigned() ? I.getSExtValue()
+                             : static_cast<int64_t>(I.getZExtValue());
+    StringRef Ty = E->getType()->isIntegerType() ? "int" : "int";
+    emitSyntheticIntegerLiteralBody(V, Ty);
+    return;
+  }
+
+  // (2) Trivially substitute a local-var DeclRef by its initialiser when the
+  // var is initialised once and not address-taken.
+  if (const auto *DRE =
+          dyn_cast<DeclRefExpr>(E->IgnoreParenImpCasts())) {
+    if (const auto *VD = dyn_cast<VarDecl>(DRE->getDecl())) {
+      if (VD->isLocalVarDecl() && VD->hasInit() &&
+          VD->getType().isConstQualified()) {
+        emitResolvedExprBody(VD->getInit()->IgnoreImplicit(), Ctx);
+        return;
+      }
+    }
+  }
+
+  // (3) Fallback: emit the AST subtree as-is.
+  emitStmtAsIsInline(E);
+}
+
+void JSONDumper::emitAxisChild(const Expr *AxE,
+                               const cuda_launch::Dim3Axes &A,
+                               StringRef AxisName, ASTContext &Ctx) {
+  if (AxE) {
+    NodeDumper.AddChild(
+        [this, AxE, &Ctx] { emitResolvedExprBody(AxE, Ctx); });
+    return;
+  }
+  if (A.Escaped && !A.VarName.empty()) {
+    std::string VarName = A.VarName;
+    std::string Axis = AxisName.str();
+    NodeDumper.AddChild([this, VarName, Axis] {
+      emitSyntheticMemberAxisBody(VarName, Axis);
+    });
+    return;
+  }
+  NodeDumper.AddChild([this] { emitSyntheticIntegerLiteralBody(1); });
+}
+
+void JSONDumper::emitSyntheticIntegerLiteralBody(int64_t V,
+                                                 StringRef TypeName) {
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "IntegerLiteral");
+  JOS.attribute("type", llvm::json::Object{{"qualType", TypeName.str()}});
+  JOS.attribute("valueCategory", "prvalue");
+  JOS.attribute("value", std::to_string(V));
+}
+
+void JSONDumper::emitSyntheticDim3CtorBody(const cuda_launch::Dim3Axes &A,
+                                           ASTContext &Ctx) {
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "CXXConstructExpr");
+  JOS.attribute("type", llvm::json::Object{{"qualType", "dim3"}});
+  JOS.attribute("valueCategory", "prvalue");
+  emitAxisChild(A.X, A, "x", Ctx);
+  emitAxisChild(A.Y, A, "y", Ctx);
+  emitAxisChild(A.Z, A, "z", Ctx);
+}
+
+void JSONDumper::emitSyntheticMemberAxisBody(StringRef VarName,
+                                             StringRef AxisName) {
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "MemberExpr");
+  JOS.attribute("type", llvm::json::Object{{"qualType", "unsigned int"}});
+  JOS.attribute("valueCategory", "lvalue");
+  JOS.attribute("name", AxisName.str());
+  std::string VarNameOwned = VarName.str();
+  NodeDumper.AddChild([this, VarNameOwned = std::move(VarNameOwned)] {
+    auto &JOS = NodeDumper.JOS;
+    JOS.attribute("kind", "DeclRefExpr");
+    JOS.attribute("type", llvm::json::Object{{"qualType", "dim3"}});
+    JOS.attribute("valueCategory", "lvalue");
+    JOS.attributeObject("referencedDecl", [&] {
+      JOS.attribute("kind", "VarDecl");
+      JOS.attribute("name", VarNameOwned);
+      JOS.attribute("type", llvm::json::Object{{"qualType", "dim3"}});
+    });
+  });
+}
+
+void JSONDumper::emitStmtAsIsInline(const Stmt *S) {
+  NodeDumper.Visit(S);
+  if (!S)
+    return;
+  for (const Stmt *Sub : S->children())
+    BaseTraverser::Visit(Sub);
+}

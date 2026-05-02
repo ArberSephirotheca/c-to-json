@@ -24,6 +24,8 @@
 #include "clang/AST/ExprCXX.h"
 #include "llvm/Support/JSON.h"
 
+#include "LaunchAnalysis.h"
+
 namespace clang {
 
 struct SerializationOptions {
@@ -114,6 +116,31 @@ public:
       Pending.back() = std::move(DumpWithIndent);
     }
     FirstChild = false;
+  }
+
+  /// Add a single named-attribute child whose value is one object (rather
+  /// than the labeled-array shape AddChild produces). The lambda body
+  /// writes the child's attributes via JOS / NodeDumper helpers, and may
+  /// queue further AddChild calls — those are drained at the end of the
+  /// lambda before the object is closed.
+  template <typename Fn>
+  void AddSingleChild(StringRef Label, Fn DoAddChild) {
+    JOS.attributeBegin(Label);
+    bool SavedFirstChild = FirstChild;
+    FirstChild = true;
+    unsigned Depth = Pending.size();
+    JOS.objectBegin();
+
+    DoAddChild();
+
+    while (Depth < Pending.size()) {
+      Pending.back()(true);
+      Pending.pop_back();
+    }
+
+    JOS.objectEnd();
+    JOS.attributeEnd();
+    FirstChild = SavedFirstChild;
   }
 
   NodeStreamer(raw_ostream &OS) : JOS(OS, 2) {}
@@ -462,6 +489,44 @@ public:
   void VisitVarTemplateDecl(const VarTemplateDecl *VTD) {
     writeTemplateDecl(VTD, false);
   }
+
+  // Override so that, after the regular AST walk over a TranslationUnitDecl
+  // finishes, we append one {"kind": "LaunchParam", ...} entry per CUDA
+  // launch site to TU.inner[]. All other Decls go through the base path.
+  void Visit(const Decl *D, bool VisitLocs = false);
+
+private:
+  using BaseTraverser = ASTNodeTraverser<JSONDumper, JSONNodeDumper>;
+
+  void emitLaunchParams(ASTContext &Ctx);
+  void emitLaunchParam(const cuda_launch::LaunchRecord &R, ASTContext &Ctx);
+  void emitLaunchWarning(const cuda_launch::LaunchWarning &W);
+
+  // Slot helpers — emit `"<Label>": <expr-shape>` inline as a single named
+  // attribute on the current parent.
+  void emitDim3Slot(StringRef Label, const cuda_launch::Dim3Axes &A,
+                    ASTContext &Ctx);
+  void emitExprSlot(StringRef Label, const Expr *E, ASTContext &Ctx,
+                    int64_t DefaultValue);
+
+  // Body emitters — invoked from within an AddChild / AddSingleChild lambda.
+  // They write the body of one Expr-shaped object directly via JOS, applying
+  // the resolution policy (const-fold > local-init > as-is).
+  void emitResolvedExprBody(const Expr *E, ASTContext &Ctx);
+  void emitAxisChild(const Expr *AxE, const cuda_launch::Dim3Axes &A,
+                     StringRef AxisName, ASTContext &Ctx);
+
+  // Synthesis helpers — write fabricated Expr-shaped bodies that don't
+  // correspond to any real AST node.
+  void emitSyntheticIntegerLiteralBody(int64_t V, StringRef TypeName = "int");
+  void emitSyntheticDim3CtorBody(const cuda_launch::Dim3Axes &A,
+                                 ASTContext &Ctx);
+  void emitSyntheticMemberAxisBody(StringRef VarName, StringRef AxisName);
+
+  // Replicates the body of ASTNodeTraverser::Visit(Stmt*)'s lambda but
+  // writes it inline into the current parent (no surrounding AddChild).
+  // Used to splice an AST subtree into a single named slot.
+  void emitStmtAsIsInline(const Stmt *S);
 };
 
 } // namespace clang

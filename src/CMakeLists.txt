@@ -14,6 +14,7 @@ include_directories(${CLANG_INCLUDE_DIRS})
 set(APP_SRC
   CToJSON.cpp
   JSONNodeDumper.cpp
+  LaunchAnalysis.cpp
 )
 
 set(LAUNCH_PARAMS_SRC

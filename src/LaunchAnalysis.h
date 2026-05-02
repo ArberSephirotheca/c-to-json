@@ -46,6 +46,11 @@ struct Dim3Axes {
   // a local var (Resolved=true and the path went through DeclRefExpr ->
   // VarDecl). Used by emitters for the symbolic form when Escaped.
   std::string VarName;
+
+  // The original config-arg expression as it appeared in the launch.
+  // Useful as a fallback when Resolved=false: emitters that want the
+  // raw AST/string of the unresolvable dim3 can read it from here.
+  const clang::Expr *Original = nullptr;
 };
 
 // One launch site.

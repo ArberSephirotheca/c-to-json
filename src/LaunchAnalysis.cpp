@@ -216,6 +216,7 @@ private:
 static Dim3Axes resolveDim3(const Expr *E, SourceLocation LaunchLoc,
                             ASTContext &Ctx) {
   Dim3Axes A;
+  A.Original = E;
   for (int Steps = 0; E && Steps < 16; ++Steps) {
     E = E->IgnoreParenImpCasts();
     if (const auto *FCE = dyn_cast<CXXFunctionalCastExpr>(E)) {

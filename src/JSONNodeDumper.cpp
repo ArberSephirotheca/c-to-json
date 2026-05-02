@@ -971,6 +971,32 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
     JOS.attribute("explicitlyDefaulted",
                   FD->isDeleted() ? "deleted" : "default");
 
+  // Template specialisation metadata. When this FunctionDecl is an
+  // implicit/explicit instantiation of a function template, emit the
+  // resolved template-argument list and the kind of specialisation, so
+  // downstream consumers (faial) can link the concrete decl back to its
+  // template and the argument values that produced it.
+  if (const TemplateArgumentList *TAL =
+          FD->getTemplateSpecializationArgs()) {
+    JOS.attributeArray("templateArgs", [TAL, this] {
+      for (const TemplateArgument &TA : TAL->asArray())
+        JOS.object([&TA, this] { Visit(TA); });
+    });
+    const char *SK = nullptr;
+    switch (FD->getTemplateSpecializationKind()) {
+    case TSK_Undeclared: SK = "Undeclared"; break;
+    case TSK_ImplicitInstantiation: SK = "ImplicitInstantiation"; break;
+    case TSK_ExplicitSpecialization: SK = "ExplicitSpecialization"; break;
+    case TSK_ExplicitInstantiationDeclaration:
+      SK = "ExplicitInstantiationDeclaration"; break;
+    case TSK_ExplicitInstantiationDefinition:
+      SK = "ExplicitInstantiationDefinition"; break;
+    }
+    if (SK)
+      JOS.attribute("specializationKind", SK);
+    if (const FunctionTemplateDecl *PT = FD->getPrimaryTemplate())
+      JOS.attribute("primaryTemplate", createBareDeclRef(PT));
+  }
 }
 
 void JSONNodeDumper::VisitEnumDecl(const EnumDecl *ED) {
@@ -1565,6 +1591,39 @@ void JSONNodeDumper::VisitCXXDependentScopeMemberExpr(
   }
 }
 
+void JSONNodeDumper::VisitDependentScopeDeclRefExpr(
+    const DependentScopeDeclRefExpr *DSDRE) {
+  JOS.attribute("name", DSDRE->getDeclName().getAsString());
+
+#if LLVM_VERSION_MAJOR >= 23
+  if (NestedNameSpecifier NNS = DSDRE->getQualifier()) {
+    std::string Q;
+    llvm::raw_string_ostream SOS(Q);
+    NNS.print(SOS, PrintPolicy);
+    JOS.attribute("nestedNameSpecifier", Q);
+  }
+#else
+  if (const NestedNameSpecifier *NNS = DSDRE->getQualifier()) {
+    std::string Q;
+    llvm::raw_string_ostream SOS(Q);
+    NNS->print(SOS, PrintPolicy);
+    JOS.attribute("nestedNameSpecifier", Q);
+  }
+#endif
+
+  attributeOnlyIfTrue("hasTemplateKeyword", DSDRE->hasTemplateKeyword());
+  attributeOnlyIfTrue("hasExplicitTemplateArgs",
+                      DSDRE->hasExplicitTemplateArgs());
+
+  if (DSDRE->getNumTemplateArgs()) {
+    JOS.attributeArray("explicitTemplateArgs", [DSDRE, this] {
+      for (const TemplateArgumentLoc &TAL : DSDRE->template_arguments())
+        JOS.object(
+            [&TAL, this] { Visit(TAL.getArgument(), TAL.getSourceRange()); });
+    });
+  }
+}
+
 void JSONNodeDumper::VisitIntegerLiteral(const IntegerLiteral *IL) {
    llvm::SmallString<16> Buffer;
    IL->getValue().toString(Buffer,
@@ -1677,20 +1736,31 @@ void JSONNodeDumper::VisitIntegralTemplateArgument(const TemplateArgument &TA) {
   JOS.attribute("value", TA.getAsIntegral().getSExtValue());
 }
 void JSONNodeDumper::VisitTemplateTemplateArgument(const TemplateArgument &TA) {
-  // FIXME: cannot just call dump() on the argument, as that doesn't specify
-  // the output format.
+  std::string Name;
+  llvm::raw_string_ostream SOS(Name);
+  TA.getAsTemplate().print(SOS, PrintPolicy);
+  JOS.attribute("name", Name);
 }
 void JSONNodeDumper::VisitTemplateExpansionTemplateArgument(
     const TemplateArgument &TA) {
-  // FIXME: cannot just call dump() on the argument, as that doesn't specify
-  // the output format.
+  std::string Name;
+  llvm::raw_string_ostream SOS(Name);
+  TA.getAsTemplateOrTemplatePattern().print(SOS, PrintPolicy);
+  JOS.attribute("name", Name);
+  JOS.attribute("isExpansion", true);
 }
 void JSONNodeDumper::VisitExpressionTemplateArgument(
     const TemplateArgument &TA) {
   JOS.attribute("isExpr", true);
+  if (const Expr *E = TA.getAsExpr())
+    JOS.attributeObject("inner", [E, this] { Visit(E); });
 }
 void JSONNodeDumper::VisitPackTemplateArgument(const TemplateArgument &TA) {
   JOS.attribute("isPack", true);
+  JOS.attributeArray("inner", [&TA, this] {
+    for (const TemplateArgument &Elt : TA.pack_elements())
+      JOS.object([&Elt, this] { Visit(Elt); });
+  });
 }
 
 StringRef JSONNodeDumper::getCommentCommandName(unsigned CommandID) const {

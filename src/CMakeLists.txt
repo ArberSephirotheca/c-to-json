@@ -16,10 +16,15 @@ set(APP_SRC
   JSONNodeDumper.cpp
 )
 
+set(LAUNCH_PARAMS_SRC
+  LaunchParams.cpp
+)
+
 # remove trailing whitespaces
 string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
 
 add_executable(c-to-json ${APP_SRC})
+add_executable(c-launch-params ${LAUNCH_PARAMS_SRC})
 
 # LLVM 23+ introduces circular static-library dependencies (e.g. clangDriver
 # pulls in DependencyScanning which pulls in Tooling which pulls in Driver).
@@ -31,7 +36,7 @@ else()
   set(CLANG_LIBS_GROUPED ${CLANG_LIBS})
 endif()
 
-target_link_libraries(c-to-json
+set(COMMON_LINK_LIBS
   ${CLANG_LIBS_GROUPED}
   ${LLVM_LIBS_CORE}
   ${LLVM_LDFLAGS}
@@ -39,4 +44,7 @@ target_link_libraries(c-to-json
   ${ZLIB_LIBRARIES}
   ${CURSES_LIBRARIES}
   ${ZSTD_LIBRARY})
+
+target_link_libraries(c-to-json ${COMMON_LINK_LIBS})
+target_link_libraries(c-launch-params ${COMMON_LINK_LIBS})
 

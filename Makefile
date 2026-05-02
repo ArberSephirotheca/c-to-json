@@ -3,7 +3,7 @@ BUILD_DIR = build
 
 BUILD_SRC = $(BUILD_DIR)/CMakeCache.txt $(BUILD_DIR)/CMakeFiles
 
-SRC = CMakeLists.txt src/CMakeLists.txt src/CToJSON.cpp src/JSONNodeDumper.cpp src/JSONNodeDumper.h
+SRC = CMakeLists.txt src/CMakeLists.txt src/CToJSON.cpp src/JSONNodeDumper.cpp src/JSONNodeDumper.h src/LaunchParams.cpp
 
 CMAKE = cmake
 
@@ -53,14 +53,19 @@ gitlab: gitlab-build gitlab-compile-15 gitlab-compile-16 gitlab-compile-17 gitla
 install: $(EXE)
 	mkdir -p $(BINDIR)
 	cp -a $(BUILD_DIR)/bin/c-to-json $(BINDIR)/
+	cp -a $(BUILD_DIR)/bin/c-launch-params $(BINDIR)/
 	strip $(BINDIR)/c-to-json
+	strip $(BINDIR)/c-launch-params
 	cp -a src/cu-to-json $(BINDIR)/
+	cp -a src/cu-launch-params $(BINDIR)/
 	mkdir -p $(SHAREDIR)/c-to-json
 	cp -a dist-include/ $(SHAREDIR)/c-to-json/include
 
 uninstall:
 	rm -f $(BINDIR)/c-to-json
 	rm -f $(BINDIR)/cu-to-json
+	rm -f $(BINDIR)/c-launch-params
+	rm -f $(BINDIR)/cu-launch-params
 	rm -rf $(SHAREDIR)/c-to-json
 
 bdist:

@@ -1950,6 +1950,10 @@ void JSONDumper::emitLaunchParam(const cuda_launch::LaunchRecord &R,
   emitDim3Slot("block", R.Block, Ctx);
   emitExprSlot("shared_mem", R.SharedMem, Ctx, /*DefaultValue=*/0);
   emitExprSlot("stream", R.Stream, Ctx, /*DefaultValue=*/0);
+  // path_condition uses AddSingleChild, which writes an inline named
+  // attribute and breaks if a labeled-array slot's lambdas are still
+  // pending in the parent — emit it before the args[] AddChild loop.
+  emitPathCondition(R.PathCondition);
 
   if (R.LaunchForm == cuda_launch::LaunchRecord::Form::RuntimeAPI) {
     JOS.attribute("notes",
@@ -2115,4 +2119,67 @@ void JSONDumper::emitStmtAsIsInline(const Stmt *S) {
     return;
   for (const Stmt *Sub : S->children())
     BaseTraverser::Visit(Sub);
+}
+
+void JSONDumper::emitPathCondition(
+    llvm::ArrayRef<cuda_launch::LaunchRecord::PathConjunct> Conjuncts) {
+  if (Conjuncts.empty())
+    return;
+  // Copy the conjuncts vector into the lambda so the deferred &&-chain
+  // synthesis sees stable storage even after the surrounding analysis
+  // result has been freed.
+  std::vector<cuda_launch::LaunchRecord::PathConjunct> Owned(Conjuncts.begin(),
+                                                             Conjuncts.end());
+  NodeDumper.AddSingleChild(
+      "path_condition", [this, Owned = std::move(Owned)] {
+        if (Owned.size() == 1)
+          emitConjunctChild(Owned.front());
+        else
+          emitSyntheticAndChainBody(Owned);
+      });
+}
+
+void JSONDumper::emitSyntheticAndChainBody(
+    llvm::ArrayRef<cuda_launch::LaunchRecord::PathConjunct> Conjuncts) {
+  // Left-associative `&&` chain: emit the body of the outermost
+  // BinaryOperator. The first child is the && over Conjuncts[0..N-2]
+  // (recursively); the second child is Conjuncts[N-1].
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "BinaryOperator");
+  JOS.attribute("type", llvm::json::Object{{"qualType", "bool"}});
+  JOS.attribute("valueCategory", "prvalue");
+  JOS.attribute("opcode", "&&");
+
+  cuda_launch::LaunchRecord::PathConjunct Last = Conjuncts.back();
+  if (Conjuncts.size() == 2) {
+    cuda_launch::LaunchRecord::PathConjunct First = Conjuncts.front();
+    NodeDumper.AddChild([this, First] { emitConjunctChild(First); });
+    NodeDumper.AddChild([this, Last] { emitConjunctChild(Last); });
+    return;
+  }
+  std::vector<cuda_launch::LaunchRecord::PathConjunct> Init(
+      Conjuncts.begin(), Conjuncts.end() - 1);
+  NodeDumper.AddChild([this, Init = std::move(Init)] {
+    emitSyntheticAndChainBody(Init);
+  });
+  NodeDumper.AddChild([this, Last] { emitConjunctChild(Last); });
+}
+
+void JSONDumper::emitConjunctChild(
+    const cuda_launch::LaunchRecord::PathConjunct &PC) {
+  if (PC.Negated) {
+    emitSyntheticUnaryNotBody(PC.Cond);
+    return;
+  }
+  emitStmtAsIsInline(PC.Cond);
+}
+
+void JSONDumper::emitSyntheticUnaryNotBody(const Expr *Sub) {
+  auto &JOS = NodeDumper.JOS;
+  JOS.attribute("kind", "UnaryOperator");
+  JOS.attribute("type", llvm::json::Object{{"qualType", "bool"}});
+  JOS.attribute("valueCategory", "prvalue");
+  JOS.attribute("isPostfix", false);
+  JOS.attribute("opcode", "!");
+  NodeDumper.AddChild([this, Sub] { emitStmtAsIsInline(Sub); });
 }

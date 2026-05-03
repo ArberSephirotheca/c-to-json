@@ -296,6 +296,267 @@ static const FunctionDecl *findHostFunction(const Stmt *S, ASTContext &Ctx) {
   return nullptr;
 }
 
+// ---------------------------------------------------------------------------
+// Path-condition collection
+// ---------------------------------------------------------------------------
+
+// True if Cond contains anything that disqualifies it from being a sound
+// per-execution conjunct: a CallExpr (whose return value can change), a
+// side-effecting operator, a volatile DeclRef, a non-local DeclRef, or a
+// member access (mutability of `this` is hard to bound here).
+class HasDisqualifierVisitor
+    : public RecursiveASTVisitor<HasDisqualifierVisitor> {
+public:
+  bool Found = false;
+
+  bool VisitCallExpr(CallExpr *) { return Found = true, false; }
+  bool VisitCXXOperatorCallExpr(CXXOperatorCallExpr *) {
+    return Found = true, false;
+  }
+  bool VisitMemberExpr(MemberExpr *) { return Found = true, false; }
+  bool VisitCXXThisExpr(CXXThisExpr *) { return Found = true, false; }
+  bool VisitBinaryOperator(BinaryOperator *BO) {
+    if (BO->isAssignmentOp() || BO->isCompoundAssignmentOp())
+      return Found = true, false;
+    return true;
+  }
+  bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (UO->isIncrementDecrementOp())
+      return Found = true, false;
+    return true;
+  }
+  bool VisitDeclRefExpr(DeclRefExpr *DRE) {
+    const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+    if (!VD)
+      return true; // function refs in cond are part of CallExpr (already caught)
+    if (VD->getType().isVolatileQualified())
+      return Found = true, false;
+    // Non-local: anything that's not a local var / parameter of *some*
+    // function. We rely on the host-locality check (separate pass) to
+    // catch refs to vars from *another* function — here we just reject
+    // file-scope / static-storage decls.
+    if (!VD->isLocalVarDecl() && !isa<ParmVarDecl>(VD))
+      return Found = true, false;
+    return true;
+  }
+};
+
+// Collect every VarDecl referenced in Cond's free-var set (i.e. all
+// DeclRefExprs to VarDecls).
+class CollectFreeVarsVisitor
+    : public RecursiveASTVisitor<CollectFreeVarsVisitor> {
+public:
+  llvm::SmallVector<const VarDecl *, 8> Vars;
+  bool VisitDeclRefExpr(DeclRefExpr *DRE) {
+    if (const auto *VD = dyn_cast<VarDecl>(DRE->getDecl()))
+      Vars.push_back(VD);
+    return true;
+  }
+};
+
+// True if any `&V` UnaryOperator appears anywhere in Body (used as an
+// "address taken anywhere in host function" check — once the address
+// escapes, V can be mutated through the pointer at any later point).
+class AddressTakenVisitor
+    : public RecursiveASTVisitor<AddressTakenVisitor> {
+public:
+  AddressTakenVisitor(const VarDecl *V) : V(V) {}
+  bool Found = false;
+  bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (UO->getOpcode() != UO_AddrOf)
+      return true;
+    const Expr *Sub = UO->getSubExpr();
+    if (!Sub)
+      return true;
+    Sub = Sub->IgnoreParenImpCasts();
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(Sub))
+      if (DRE->getDecl() == V)
+        return Found = true, false;
+    return true;
+  }
+private:
+  const VarDecl *V;
+};
+
+// True if V is assigned (`=`, `+=`, `++`/`--`) or passed by non-const
+// reference in the source range [FromLoc, ToLoc) within Body.
+class MutatedInRangeVisitor
+    : public RecursiveASTVisitor<MutatedInRangeVisitor> {
+public:
+  MutatedInRangeVisitor(const VarDecl *V, SourceLocation FromLoc,
+                        SourceLocation ToLoc, const SourceManager &SM)
+      : V(V), FromLoc(FromLoc), ToLoc(ToLoc), SM(SM) {}
+  bool Found = false;
+
+  bool VisitBinaryOperator(BinaryOperator *BO) {
+    if (!BO->isAssignmentOp() && !BO->isCompoundAssignmentOp())
+      return true;
+    if (!inRange(BO->getBeginLoc()))
+      return true;
+    if (refersToOurVar(BO->getLHS()))
+      return Found = true, false;
+    return true;
+  }
+
+  bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (!UO->isIncrementDecrementOp())
+      return true;
+    if (!inRange(UO->getBeginLoc()))
+      return true;
+    if (refersToOurVar(UO->getSubExpr()))
+      return Found = true, false;
+    return true;
+  }
+
+  bool VisitCallExpr(CallExpr *CE) {
+    if (!inRange(CE->getBeginLoc()))
+      return true;
+    const FunctionDecl *FD = CE->getDirectCallee();
+    for (unsigned I = 0, N = CE->getNumArgs(); I < N; ++I) {
+      if (!refersToOurVar(CE->getArg(I)))
+        continue;
+      if (!FD || I >= FD->getNumParams())
+        return Found = true, false; // unknown signature: assume mutating
+      QualType PT = FD->getParamDecl(I)->getType();
+      if (PT->isReferenceType() &&
+          !PT.getNonReferenceType().isConstQualified())
+        return Found = true, false;
+    }
+    return true;
+  }
+
+private:
+  bool inRange(SourceLocation L) const {
+    return !SM.isBeforeInTranslationUnit(L, FromLoc) &&
+           SM.isBeforeInTranslationUnit(L, ToLoc);
+  }
+  bool refersToOurVar(const Expr *E) const {
+    if (!E)
+      return false;
+    E = E->IgnoreParenImpCasts();
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(E))
+      return DRE->getDecl() == V;
+    return false;
+  }
+  const VarDecl *V;
+  SourceLocation FromLoc, ToLoc;
+  const SourceManager &SM;
+};
+
+// Decide whether Cond is a sound conjunct at the launch under the
+// conservative drop rule:
+//   * Cond contains no disqualifier (call, side-effect, volatile, non-local
+//     DeclRef, MemberExpr / `this`).
+//   * Every free local var V in Cond is host-local, not address-taken
+//     anywhere in the host body, and not assigned / passed by non-const
+//     reference in [FromLoc, ToLoc).
+static bool isSoundConjunct(const Expr *Cond, const FunctionDecl *Host,
+                            SourceLocation FromLoc, SourceLocation ToLoc,
+                            ASTContext &Ctx) {
+  if (!Cond || !Host || !Host->getBody())
+    return false;
+
+  HasDisqualifierVisitor HD;
+  HD.TraverseStmt(const_cast<Expr *>(Cond));
+  if (HD.Found)
+    return false;
+
+  CollectFreeVarsVisitor CV;
+  CV.TraverseStmt(const_cast<Expr *>(Cond));
+
+  Stmt *Body = Host->getBody();
+  const SourceManager &SM = Ctx.getSourceManager();
+
+  for (const VarDecl *V : CV.Vars) {
+    // Host-local: declared inside Host (params or locals).
+    const DeclContext *DC = V->getParentFunctionOrMethod();
+    if (DC != Host)
+      return false;
+
+    AddressTakenVisitor AT(V);
+    AT.TraverseStmt(Body);
+    if (AT.Found)
+      return false;
+
+    MutatedInRangeVisitor MV(V, FromLoc, ToLoc, SM);
+    MV.TraverseStmt(Body);
+    if (MV.Found)
+      return false;
+  }
+  return true;
+}
+
+// Walk parents of Launch up to its host FunctionDecl, collecting one
+// PathConjunct per enclosing if/while/for. else-branches contribute a
+// negated conjunct. do/while and switch contribute nothing. Each
+// conjunct passes through isSoundConjunct before being kept.
+static void collectPathCondition(
+    const Stmt *Launch, const FunctionDecl *Host, ASTContext &Ctx,
+    std::vector<LaunchRecord::PathConjunct> &Out) {
+  if (!Launch || !Host)
+    return;
+  const Stmt *Prev = Launch;
+  SourceLocation LaunchLoc = Launch->getBeginLoc();
+  DynTypedNodeList Parents = Ctx.getParents(*Launch);
+  while (!Parents.empty()) {
+    const DynTypedNode &P = Parents[0];
+
+    auto recordCond = [&](const Expr *Cond, bool Negated,
+                          SourceLocation BranchEntry) {
+      if (!Cond)
+        return;
+      if (!isSoundConjunct(Cond, Host, BranchEntry, LaunchLoc, Ctx))
+        return;
+      LaunchRecord::PathConjunct PC;
+      PC.Cond = Cond;
+      PC.Negated = Negated;
+      Out.push_back(PC);
+    };
+
+    if (const auto *IS = P.get<IfStmt>()) {
+      bool InThen = (IS->getThen() == Prev);
+      bool InElse = (IS->getElse() == Prev);
+      if (InThen)
+        recordCond(IS->getCond(), /*Negated=*/false,
+                   IS->getThen()->getBeginLoc());
+      else if (InElse)
+        recordCond(IS->getCond(), /*Negated=*/true,
+                   IS->getElse()->getBeginLoc());
+      Prev = IS;
+      Parents = Ctx.getParents(*IS);
+      continue;
+    }
+    if (const auto *WS = P.get<WhileStmt>()) {
+      if (WS->getBody() == Prev)
+        recordCond(WS->getCond(), /*Negated=*/false,
+                   WS->getBody()->getBeginLoc());
+      Prev = WS;
+      Parents = Ctx.getParents(*WS);
+      continue;
+    }
+    if (const auto *FS = P.get<ForStmt>()) {
+      if (FS->getBody() == Prev && FS->getCond())
+        recordCond(FS->getCond(), /*Negated=*/false,
+                   FS->getBody()->getBeginLoc());
+      Prev = FS;
+      Parents = Ctx.getParents(*FS);
+      continue;
+    }
+    // do/while, switch, and any wrapping Stmt: skip without contributing.
+    if (const auto *PS = P.get<Stmt>()) {
+      Prev = PS;
+      Parents = Ctx.getParents(*PS);
+      continue;
+    }
+    if (const auto *PD = P.get<Decl>()) {
+      // We hit the FunctionDecl (or some other Decl); end of walk.
+      (void)PD;
+      break;
+    }
+    break;
+  }
+}
+
 // Walk a `cudaLaunchKernel`-style first argument [(const void*)&kernel] back
 // to a FunctionDecl. Returns nullptr if it can't.
 static const FunctionDecl *resolveLaunchKernelTarget(const Expr *E) {
@@ -371,6 +632,8 @@ public:
     for (unsigned I = 0, N = KCE->getNumArgs(); I < N; ++I)
       R.Args.push_back(KCE->getArg(I));
 
+    collectPathCondition(KCE, R.HostFunction, Ctx, R.PathCondition);
+
     Launches.push_back(std::move(R));
     return true;
   }
@@ -408,6 +671,8 @@ public:
 
     // Best-effort: we don't try to crack the void** args[] aggregate.
     // R.Args stays empty; the emitter is expected to surface that.
+
+    collectPathCondition(CE, R.HostFunction, Ctx, R.PathCondition);
 
     Launches.push_back(std::move(R));
 

@@ -89,6 +89,20 @@ struct LaunchRecord {
   // (the emitter is expected to surface that fact via a notes-style
   // field of its own choosing).
   std::vector<const clang::Expr *> Args;
+
+  // Path condition — sound conjunction of guards that must hold when
+  // the launch executes. Each conjunct is one Expr from an enclosing
+  // if / while / for; do/while / switch are not contributed. The
+  // emitter conjoins via synthetic && and wraps Negated entries in
+  // a synthetic !. Only conjuncts that survive a conservative
+  // freshness check land here — entries with potentially-mutated /
+  // escaped / non-local free vars, function calls, or side-effect
+  // operators are dropped.
+  struct PathConjunct {
+    const clang::Expr *Cond = nullptr;
+    bool Negated = false;
+  };
+  std::vector<PathConjunct> PathCondition;
 };
 
 // One launch site we couldn't analyse to completion. Currently the only

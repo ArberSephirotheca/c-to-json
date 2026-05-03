@@ -523,6 +523,19 @@ private:
                                  ASTContext &Ctx);
   void emitSyntheticMemberAxisBody(StringRef VarName, StringRef AxisName);
 
+  // Path-condition emission. Synthesizes a chain of && over the
+  // surviving conjuncts (with each Negated entry wrapped in a
+  // synthetic !), and emits as a single named slot named "path_condition".
+  void emitPathCondition(
+      llvm::ArrayRef<cuda_launch::LaunchRecord::PathConjunct> Conjuncts);
+  // Body emitters for the synthetic && / ! wrappers.
+  void emitSyntheticAndChainBody(
+      llvm::ArrayRef<cuda_launch::LaunchRecord::PathConjunct> Conjuncts);
+  void emitSyntheticUnaryNotBody(const Expr *Sub);
+  // Emit one PathConjunct as an AddChild — the conjunct's body is the
+  // raw cond AST (or a synthetic ! around it when Negated).
+  void emitConjunctChild(const cuda_launch::LaunchRecord::PathConjunct &PC);
+
   // Replicates the body of ASTNodeTraverser::Visit(Stmt*)'s lambda but
   // writes it inline into the current parent (no surrounding AddChild).
   // Used to splice an AST subtree into a single named slot.

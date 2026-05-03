@@ -14,6 +14,7 @@
 
 #include "clang/Basic/SourceManager.h"
 #include "JSONNodeDumper.h"
+#include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/StringSwitch.h"
 #if LLVM_VERSION_MAJOR >= 17
@@ -2049,8 +2050,168 @@ void JSONDumper::emitResolvedExprBody(const Expr *E, ASTContext &Ctx) {
     }
   }
 
-  // (3) Fallback: emit the AST subtree as-is.
+  // (3) Inline a pure-helper CallExpr by substituting its body for the
+  // call. Each argument recursively flows through emitResolvedExprBody,
+  // so inner const-folding etc. keep firing. Cycle-guarded.
+  if (const auto *CE = dyn_cast<CallExpr>(E->IgnoreParenImpCasts())) {
+    if (const Expr *Body = tryInlinePureCall(CE)) {
+      const FunctionDecl *FD = CE->getDirectCallee();
+      llvm::DenseMap<const VarDecl *, const Expr *> Subst;
+      unsigned N = std::min(CE->getNumArgs(), FD->getNumParams());
+      for (unsigned I = 0; I < N; ++I)
+        Subst[FD->getParamDecl(I)] = CE->getArg(I);
+      InliningStack.push_back(FD);
+      emitSubstitutedExprBody(Body, Subst, Ctx);
+      InliningStack.pop_back();
+      return;
+    }
+  }
+
+  // (4) Fallback: emit the AST subtree as-is.
   emitStmtAsIsInline(E);
+}
+
+namespace {
+
+// Reject any expression that's not a pure function of the helper's
+// parameters: no CallExpr, no MemberExpr / this, no side-effecting op,
+// no DeclRefExpr to anything except this helper's parameters.
+class HelperBodyPurityChecker
+    : public RecursiveASTVisitor<HelperBodyPurityChecker> {
+public:
+  explicit HelperBodyPurityChecker(const FunctionDecl *FD) : Owner(FD) {}
+  bool Disqualified = false;
+
+  bool VisitCallExpr(CallExpr *) { Disqualified = true; return false; }
+  bool VisitCXXOperatorCallExpr(CXXOperatorCallExpr *) {
+    Disqualified = true;
+    return false;
+  }
+  bool VisitMemberExpr(MemberExpr *) { Disqualified = true; return false; }
+  bool VisitCXXThisExpr(CXXThisExpr *) { Disqualified = true; return false; }
+  bool VisitBinaryOperator(BinaryOperator *BO) {
+    if (BO->isAssignmentOp() || BO->isCompoundAssignmentOp())
+      Disqualified = true;
+    return !Disqualified;
+  }
+  bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (UO->isIncrementDecrementOp())
+      Disqualified = true;
+    return !Disqualified;
+  }
+  bool VisitDeclRefExpr(DeclRefExpr *DRE) {
+    const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+    if (!VD)
+      return true; // function refs etc. — already covered by CallExpr check
+    if (VD->getType().isVolatileQualified()) {
+      Disqualified = true;
+      return false;
+    }
+    if (const auto *PVD = dyn_cast<ParmVarDecl>(VD)) {
+      if (PVD->getDeclContext() == Owner)
+        return true;
+    }
+    Disqualified = true;
+    return false;
+  }
+
+private:
+  const FunctionDecl *Owner;
+};
+
+} // namespace
+
+const Expr *JSONDumper::tryInlinePureCall(const CallExpr *CE) {
+  if (!CE)
+    return nullptr;
+  const FunctionDecl *FD = CE->getDirectCallee();
+  if (!FD)
+    return nullptr;
+
+  // No methods (would need `this` handling; member-fn purity is harder
+  // to reason about). No constructors / destructors.
+  if (isa<CXXConstructorDecl>(FD) || isa<CXXDestructorDecl>(FD))
+    return nullptr;
+  if (const auto *MD = dyn_cast<CXXMethodDecl>(FD)) {
+    if (MD->isVirtual() || !MD->isStatic())
+      return nullptr;
+  }
+
+  // Parameters must all be by-value scalars/structs (no ref, no pointer).
+  // Pointers are usually dereferenced — non-pure for our purposes.
+  for (unsigned I = 0, N = FD->getNumParams(); I < N; ++I) {
+    QualType PT = FD->getParamDecl(I)->getType();
+    if (PT->isReferenceType() || PT->isPointerType())
+      return nullptr;
+  }
+
+  // Cycle / re-entry check.
+  for (const FunctionDecl *Already : InliningStack)
+    if (Already->getCanonicalDecl() == FD->getCanonicalDecl())
+      return nullptr;
+
+  const Stmt *Body = FD->getBody();
+  if (!Body)
+    return nullptr;
+
+  // Body must be { return E; } — a CompoundStmt with exactly one
+  // ReturnStmt holding a non-null subexpression.
+  const auto *CS = dyn_cast<CompoundStmt>(Body);
+  if (!CS || CS->size() != 1)
+    return nullptr;
+  const auto *RS = dyn_cast<ReturnStmt>(CS->body_front());
+  if (!RS)
+    return nullptr;
+  const Expr *Ret = RS->getRetValue();
+  if (!Ret)
+    return nullptr;
+
+  HelperBodyPurityChecker PC(FD);
+  PC.TraverseStmt(const_cast<Expr *>(Ret));
+  if (PC.Disqualified)
+    return nullptr;
+
+  return Ret;
+}
+
+void JSONDumper::emitSubstitutedExprBody(
+    const Expr *E,
+    llvm::DenseMap<const VarDecl *, const Expr *> Subst,
+    ASTContext &Ctx) {
+  if (!E) {
+    emitSyntheticIntegerLiteralBody(0);
+    return;
+  }
+
+  // Substitution check: peel parens / implicit casts to see if the inner
+  // is a DeclRefExpr to a substituted parameter. If so, splice in the
+  // call-site argument via the regular resolution policy — discarding
+  // the surrounding cast/paren is fine because faial walks past
+  // ImplicitCastExpr anyway.
+  const Expr *Stripped = E->IgnoreParenImpCasts();
+  if (const auto *DRE = dyn_cast<DeclRefExpr>(Stripped)) {
+    if (const auto *VD = dyn_cast<VarDecl>(DRE->getDecl())) {
+      auto It = Subst.find(VD);
+      if (It != Subst.end()) {
+        emitResolvedExprBody(It->second, Ctx);
+        return;
+      }
+    }
+  }
+
+  // Otherwise emit E's attributes inline and recurse children with the
+  // same Subst map. Capture Subst by value: AddChild defers, lambdas
+  // need their own copy.
+  NodeDumper.Visit(E);
+  for (const Stmt *Sub : E->children()) {
+    if (const auto *SubE = dyn_cast_or_null<Expr>(Sub)) {
+      NodeDumper.AddChild([this, SubE, Subst, &Ctx] {
+        emitSubstitutedExprBody(SubE, Subst, Ctx);
+      });
+    } else if (Sub) {
+      NodeDumper.AddChild([this, Sub] { emitStmtAsIsInline(Sub); });
+    }
+  }
 }
 
 void JSONDumper::emitAxisChild(const Expr *AxE,

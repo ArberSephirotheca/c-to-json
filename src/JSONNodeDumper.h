@@ -536,6 +536,27 @@ private:
   // raw cond AST (or a synthetic ! around it when Negated).
   void emitConjunctChild(const cuda_launch::LaunchRecord::PathConjunct &PC);
 
+  // Pure-helper inlining at launch slots. If a CallExpr at a slot
+  // resolves to a single-return helper whose body is a pure expression
+  // over the helper's parameters, emit the body inline with each
+  // parameter DeclRefExpr substituted by the corresponding call-site
+  // argument (each arg recursively going through emitResolvedExprBody).
+  // Returns the helper's return-expression Expr if eligible, nullptr
+  // otherwise. Cycle-guarded via InliningStack.
+  const Expr *tryInlinePureCall(const clang::CallExpr *CE);
+  // Walk Body and emit it inline; DeclRefExpr to any param in Subst is
+  // replaced by the substituted Expr (resolved via emitResolvedExprBody).
+  // Subst is taken by value: AddChild captures defer past this function's
+  // frame, so the lambdas need their own copy of the map.
+  void emitSubstitutedExprBody(
+      const clang::Expr *Body,
+      llvm::DenseMap<const clang::VarDecl *, const clang::Expr *> Subst,
+      clang::ASTContext &Ctx);
+
+  // Stack of helpers currently being inlined; used to short-circuit
+  // recursion / cycles.
+  llvm::SmallVector<const clang::FunctionDecl *, 8> InliningStack;
+
   // Replicates the body of ASTNodeTraverser::Visit(Stmt*)'s lambda but
   // writes it inline into the current parent (no surrounding AddChild).
   // Used to splice an AST subtree into a single named slot.

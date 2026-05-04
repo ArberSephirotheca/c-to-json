@@ -1,0 +1,5 @@
+#!/bin/bash
+# Run the mingw64 cmake.exe through Wine. The project's Makefile calls
+# plain `cmake`, which finds this wrapper on PATH and ends up driving
+# the mingw64 toolchain (also under Wine via CreateProcess).
+exec wine /mingw64/bin/cmake.exe "$@"

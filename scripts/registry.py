@@ -26,7 +26,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DOCKER_DIR = REPO_ROOT / "docker"
 CI_FILE = REPO_ROOT / ".gitlab-ci.yml"
-REGISTRY_PREFIX = "registry.gitlab.com/umb-svl/c-to-json/llvm-"
+REGISTRY_BASE = "registry.gitlab.com/umb-svl/c-to-json"
+REGISTRY_PREFIX = f"{REGISTRY_BASE}/llvm-"
+
+
+def is_matrix_version(name: str) -> bool:
+    """Numeric names are LLVM versions managed by the compile matrix; everything
+    else is an ad-hoc image (e.g. win) keyed only on its Dockerfile."""
+    return name.isdigit()
 
 
 def matrix_versions() -> list[str]:
@@ -39,12 +46,26 @@ def matrix_versions() -> list[str]:
         sys.exit(f"error: could not find compile.parallel.matrix.VERSION in {CI_FILE} ({e})")
 
 
-def dockerfile_for(version: str) -> Path:
-    return DOCKER_DIR / f"llvm-{version}.Dockerfile"
+def dockerfile_for(name: str) -> Path:
+    if is_matrix_version(name):
+        return DOCKER_DIR / f"llvm-{name}.Dockerfile"
+    return DOCKER_DIR / f"{name}.Dockerfile"
 
 
-def image_tag(version: str) -> str:
-    return f"{REGISTRY_PREFIX}{version}"
+def image_tag(name: str) -> str:
+    if is_matrix_version(name):
+        return f"{REGISTRY_PREFIX}{name}"
+    return f"{REGISTRY_BASE}/{name}"
+
+
+def special_images() -> list[str]:
+    """Names of Dockerfiles in docker/ that don't follow the llvm-<N> matrix
+    convention (e.g. win)."""
+    return sorted(
+        df.stem
+        for df in DOCKER_DIR.glob("*.Dockerfile")
+        if not df.stem.startswith("llvm-")
+    )
 
 
 def require_docker() -> None:
@@ -80,17 +101,20 @@ def explain_missing(version: str, in_matrix: bool, has_dockerfile: bool) -> None
     sys.exit(1)
 
 
-def image_exists_locally(version: str) -> bool:
+def image_exists_locally(name: str) -> bool:
     return subprocess.run(
-        ["docker", "image", "inspect", image_tag(version)], capture_output=True
+        ["docker", "image", "inspect", image_tag(name)], capture_output=True
     ).returncode == 0
 
 
-def validate(version: str) -> None:
-    in_matrix = version in matrix_versions()
-    has_dockerfile = dockerfile_for(version).exists()
-    if not (in_matrix and has_dockerfile):
-        explain_missing(version, in_matrix, has_dockerfile)
+def validate(name: str) -> None:
+    df = dockerfile_for(name)
+    if is_matrix_version(name):
+        in_matrix = name in matrix_versions()
+        if not (in_matrix and df.exists()):
+            explain_missing(name, in_matrix, df.exists())
+    elif not df.exists():
+        sys.exit(f"error: {df} not found")
 
 
 def run(cmd: list[str]) -> int:
@@ -141,16 +165,43 @@ def cmd_push(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_test(args: argparse.Namespace) -> int:
+    """Run a command inside an image with the repo bind-mounted read-only and
+    a tmpfs at /src/build so the host's build/ directory is never touched."""
+    require_docker()
+    validate(args.image)
+    if not image_exists_locally(args.image):
+        print(
+            f"error: {image_tag(args.image)} is not in the local docker cache.\n"
+            f"hint: run `{Path(__file__).name} build {args.image}` first.",
+            file=sys.stderr,
+        )
+        return 1
+    tty_flags = ["-it"] if sys.stdin.isatty() else []
+    return run([
+        "docker", "run", "--rm", *tty_flags,
+        "--mount", f"type=bind,source={REPO_ROOT},target=/src,readonly",
+        "--tmpfs", "/src/build:rw,exec,size=2g",
+        "-w", "/src",
+        image_tag(args.image),
+        "bash", "-c", args.cmd,
+    ])
+
+
 def cmd_list(_: argparse.Namespace) -> int:
     versions = matrix_versions()
-    if not versions:
-        print("no versions in .gitlab-ci.yml matrix")
+    specials = special_images()
+    if not versions and not specials:
+        print("no images defined")
         return 0
-    print(f"{'version':<10} {'dockerfile':<12} {'local image':<14} registry tag")
+    print(f"{'name':<18} {'dockerfile':<12} {'local image':<14} registry tag")
     for v in versions:
         df = "yes" if dockerfile_for(v).exists() else "MISSING"
         local = "cached" if image_exists_locally(v) else "-"
-        print(f"llvm-{v:<5} {df:<12} {local:<14} {REGISTRY_PREFIX}{v}")
+        print(f"llvm-{v:<13} {df:<12} {local:<14} {image_tag(v)}")
+    for name in specials:
+        local = "cached" if image_exists_locally(name) else "-"
+        print(f"{name:<18} {'yes':<12} {local:<14} {image_tag(name)}")
     return 0
 
 
@@ -179,6 +230,18 @@ def main() -> int:
 
     p_list = sub.add_parser("list", help="list versions from the CI matrix and their state")
     p_list.set_defaults(func=cmd_list)
+
+    p_test = sub.add_parser(
+        "test",
+        help="run a command in an image with the repo bind-mounted read-only "
+             "(host build/ is preserved via tmpfs)",
+    )
+    p_test.add_argument("image", help="image name (e.g. win, or 22 for llvm-22)")
+    p_test.add_argument(
+        "cmd", nargs="?", default="make",
+        help="shell command to run (default: make). Quote multi-arg commands.",
+    )
+    p_test.set_defaults(func=cmd_test)
 
     args = parser.parse_args()
     return args.func(args)

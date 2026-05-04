@@ -22,6 +22,11 @@ set(LAUNCH_PARAMS_SRC
   LaunchAnalysis.cpp
 )
 
+if(MINGW)
+  list(APPEND APP_SRC win-imp-stubs.cpp)
+  list(APPEND LAUNCH_PARAMS_SRC win-imp-stubs.cpp)
+endif()
+
 # remove trailing whitespaces
 string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
 
@@ -48,15 +53,23 @@ set(COMMON_LINK_LIBS
   ${ZSTD_LIBRARY})
 
 if(MINGW)
-  # llvm/Demangle/DemangleConfig.h's DEMANGLE_ABI macro expands to
-  # __declspec(dllimport) on _WIN32 without a MinGW exception (unlike
-  # LLVM_ABI in Compiler.h), producing __imp_ references that the static
-  # libLLVMDemangle.a can't satisfy. Defining LLVM_BUILD_STATIC suppresses
-  # the dllimport. The NoneLoc statics inside clang::*ParmDecl::
-  # getDefaultArgument() also end up in mismatched COFF sections (.bss vs
-  # .data) between libclangFrontend.a and our TUs, so MinGW ld can't fold
-  # them; allow the duplicates. Finally, libclangDriver and libLLVMSupport
-  # call into version.dll and ntdll on Windows.
+  # MSYS2's prebuilt libclangSema.a was compiled expecting libLLVM as a
+  # DLL, so it carries __imp_ references (e.g. for llvm::itaniumDemangle).
+  # We don't want to depend on libLLVM-N.dll at runtime, so instead of
+  # linking it we provide the missing __imp_ pointers ourselves in
+  # win-imp-stubs.cpp -- they alias the same symbols already present in
+  # libLLVMDemangle.a / friends.
+  #
+  # Defining LLVM_BUILD_STATIC for our own TUs prevents the demangle
+  # header (DEMANGLE_ABI in llvm/Demangle/DemangleConfig.h, which lacks
+  # the MinGW exception that LLVM_ABI has) from generating any further
+  # __imp_ refs in *our* code.
+  #
+  # NoneLoc statics inside clang::*ParmDecl::getDefaultArgument() end up
+  # in mismatched COFF sections (.bss vs .data) between libclangFrontend.a
+  # and our TUs, defeating COMDAT folding on MinGW ld; allow the
+  # duplicates. Finally, libclangDriver and libLLVMSupport call into
+  # version.dll and ntdll on Windows.
   add_compile_definitions(LLVM_BUILD_STATIC)
   list(APPEND COMMON_LINK_LIBS
     -Wl,--allow-multiple-definition

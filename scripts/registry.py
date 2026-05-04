@@ -63,11 +63,7 @@ def explain_missing(version: str, in_matrix: bool, has_dockerfile: bool) -> None
     )
     print(f"  versions currently in matrix: {', '.join(matrix) or '(none)'}", file=sys.stderr)
     print(file=sys.stderr)
-    print("To add an LLVM version, follow the recipe in:", file=sys.stderr)
-    print("  ~/Work/claude-docs/c-to-json/docker.md", file=sys.stderr)
-    print("  (section: 'Recipe — adding a new LLVM version')", file=sys.stderr)
-    print(file=sys.stderr)
-    print("Short version:", file=sys.stderr)
+    print("To add an LLVM version:", file=sys.stderr)
     if not has_dockerfile:
         print(
             f"  - copy a recent docker/llvm-N.Dockerfile to docker/llvm-{version}.Dockerfile",

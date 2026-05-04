@@ -16,17 +16,24 @@ build-mac:
   image: macos-14-xcode-15
   tags:
     - saas-macos-medium-m1
+  cache:
+    key: brew-llvm-${LLVM_VERSION}
+    paths:
+      - .brew_cache/
   before_script:
     - echo "started by ${GITLAB_USER_NAME} / @${GITLAB_USER_LOGIN}"
-    - brew install llvm@${LLVM_VERSION} cmake pkg-config zstd
+    - mkdir -p "$HOMEBREW_CACHE"
+    - time brew install llvm@${LLVM_VERSION} cmake pkg-config zstd
   script:
     - cd "$CI_PROJECT_DIR"
     - export PATH="$HOMEBREW_PREFIX/opt/llvm@${LLVM_VERSION}/bin:$PATH"
-    - llvm-config --link-static --libs
-    - bash -c "make && make bdist"
+    - llvm-config --link-static --libs > /dev/null
+    - time make -j$(sysctl -n hw.ncpu)
+    - time make bdist
     - otool -L build/bin/c-to-json
   variables:
     HOMEBREW_NO_AUTO_UPDATE: 1
+    HOMEBREW_CACHE: ${CI_PROJECT_DIR}/.brew_cache
     LLVM_VERSION: 21
   artifacts:
     paths: [build/c-to-json-bin.tar.bz2]

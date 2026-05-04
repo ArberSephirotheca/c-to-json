@@ -13,7 +13,7 @@ compile:
 
 build-mac:
   stage: build
-  image: macos-13-xcode-14
+  image: macos-14-xcode-15
   tags:
     - saas-macos-medium-m1
   before_script:
@@ -27,7 +27,7 @@ build-mac:
     - otool -L build/bin/c-to-json
   variables:
     HOMEBREW_NO_AUTO_UPDATE: 1
-    LLVM_VERSION: 17
+    LLVM_VERSION: 21
   artifacts:
     paths: [build/c-to-json-bin.tar.bz2]
 

@@ -50,7 +50,7 @@ build-windows:
   before_script:
     - echo "started by $env:GITLAB_USER_NAME / @$env:GITLAB_USER_LOGIN"
     - choco install msys2 -y --no-progress
-    - C:\tools\msys64\usr\bin\bash -lc 'mkdir -p "$CI_PROJECT_DIR/.msys2_cache" && pacman -S --noconfirm --needed --cachedir="$CI_PROJECT_DIR/.msys2_cache" mingw-w64-x86_64-clang mingw-w64-x86_64-llvm mingw-w64-x86_64-cmake mingw-w64-x86_64-pkgconf mingw-w64-x86_64-zstd make'
+    - C:\tools\msys64\usr\bin\bash -lc 'mkdir -p "$CI_PROJECT_DIR/.msys2_cache" && pacman -S --noconfirm --needed --cachedir="$CI_PROJECT_DIR/.msys2_cache" mingw-w64-x86_64-clang mingw-w64-x86_64-llvm mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses mingw-w64-x86_64-pkgconf mingw-w64-x86_64-zstd make'
   script:
     - C:\tools\msys64\usr\bin\bash -lc 'cd "$CI_PROJECT_DIR" && llvm-config --link-static --libs > /dev/null'
     - C:\tools\msys64\usr\bin\bash -lc 'cd "$CI_PROJECT_DIR" && make -j$(nproc)'

@@ -48,16 +48,18 @@ set(COMMON_LINK_LIBS
   ${ZSTD_LIBRARY})
 
 if(MINGW)
-  # MSYS2's clang static archives are built expecting libLLVM.dll, so they
-  # leave __imp_ references (e.g. llvm::itaniumDemangle) that only resolve
-  # through libLLVM.dll.a -- add it explicitly. The NoneLoc statics inside
-  # clang::*ParmDecl::getDefaultArgument() also end up in mismatched COFF
-  # sections (.bss vs .data) between libclangFrontend.a and our TUs, so
-  # MinGW ld can't fold them; allow the duplicates. Finally, libclangDriver
-  # and libLLVMSupport call into version.dll and ntdll on Windows.
+  # llvm/Demangle/DemangleConfig.h's DEMANGLE_ABI macro expands to
+  # __declspec(dllimport) on _WIN32 without a MinGW exception (unlike
+  # LLVM_ABI in Compiler.h), producing __imp_ references that the static
+  # libLLVMDemangle.a can't satisfy. Defining LLVM_BUILD_STATIC suppresses
+  # the dllimport. The NoneLoc statics inside clang::*ParmDecl::
+  # getDefaultArgument() also end up in mismatched COFF sections (.bss vs
+  # .data) between libclangFrontend.a and our TUs, so MinGW ld can't fold
+  # them; allow the duplicates. Finally, libclangDriver and libLLVMSupport
+  # call into version.dll and ntdll on Windows.
+  add_compile_definitions(LLVM_BUILD_STATIC)
   list(APPEND COMMON_LINK_LIBS
     -Wl,--allow-multiple-definition
-    LLVM
     version
     ntdll)
 endif()

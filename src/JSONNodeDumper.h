@@ -493,7 +493,11 @@ public:
   // Override so that, after the regular AST walk over a TranslationUnitDecl
   // finishes, we append one {"kind": "LaunchParam", ...} entry per CUDA
   // launch site to TU.inner[]. All other Decls go through the base path.
+#if LLVM_VERSION_MAJOR >= 20
   void Visit(const Decl *D, bool VisitLocs = false);
+#else
+  void Visit(const Decl *D);
+#endif
 
 private:
   using BaseTraverser = ASTNodeTraverser<JSONDumper, JSONNodeDumper>;

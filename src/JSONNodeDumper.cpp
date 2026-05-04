@@ -1884,9 +1884,17 @@ void JSONNodeDumper::visitVerbatimLineComment(
 // (default-ctor + field stores, escape, default-1 axes).
 //===----------------------------------------------------------------------===//
 
+#if LLVM_VERSION_MAJOR >= 20
 void JSONDumper::Visit(const Decl *D, bool VisitLocs) {
+#else
+void JSONDumper::Visit(const Decl *D) {
+#endif
   if (D && isa<TranslationUnitDecl>(D)) {
-    NodeDumper.AddChild([this, D, VisitLocs] {
+    NodeDumper.AddChild([this, D
+#if LLVM_VERSION_MAJOR >= 20
+                         , VisitLocs
+#endif
+                        ] {
       NodeDumper.Visit(D);
       ConstDeclVisitor<JSONDumper>::Visit(D);
       for (const auto *A : D->attrs())
@@ -1896,11 +1904,17 @@ void JSONDumper::Visit(const Decl *D, bool VisitLocs) {
         BaseTraverser::Visit(Comment, Comment);
       dumpDeclContext(cast<DeclContext>(D));
       emitLaunchParams(D->getASTContext());
+#if LLVM_VERSION_MAJOR >= 20
       (void)VisitLocs;
+#endif
     });
     return;
   }
+#if LLVM_VERSION_MAJOR >= 20
   BaseTraverser::Visit(D, VisitLocs);
+#else
+  BaseTraverser::Visit(D);
+#endif
 }
 
 void JSONDumper::emitLaunchParams(ASTContext &Ctx) {

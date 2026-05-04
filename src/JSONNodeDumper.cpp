@@ -830,7 +830,7 @@ void JSONNodeDumper::VisitPackExpansionType(const PackExpansionType *PET) {
     JOS.attribute("numExpansions", *N);
 }
 
-#if LLVM_VERSION_MAJOR < 23
+#if LLVM_VERSION_MAJOR < 22
 void JSONNodeDumper::VisitElaboratedType(const ElaboratedType *ET) {
   if (const NestedNameSpecifier *NNS = ET->getQualifier()) {
     std::string Str;
@@ -894,7 +894,7 @@ void JSONNodeDumper::VisitNamespaceAliasDecl(const NamespaceAliasDecl *NAD) {
 
 void JSONNodeDumper::VisitUsingDecl(const UsingDecl *UD) {
   std::string Name;
-#if LLVM_VERSION_MAJOR >= 23
+#if LLVM_VERSION_MAJOR >= 22
   if (NestedNameSpecifier NNS = UD->getQualifier()) {
     llvm::raw_string_ostream SOS(Name);
     NNS.print(SOS, UD->getASTContext().getPrintingPolicy());
@@ -1596,7 +1596,7 @@ void JSONNodeDumper::VisitDependentScopeDeclRefExpr(
     const DependentScopeDeclRefExpr *DSDRE) {
   JOS.attribute("name", DSDRE->getDeclName().getAsString());
 
-#if LLVM_VERSION_MAJOR >= 23
+#if LLVM_VERSION_MAJOR >= 22
   if (NestedNameSpecifier NNS = DSDRE->getQualifier()) {
     std::string Q;
     llvm::raw_string_ostream SOS(Q);

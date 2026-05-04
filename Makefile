@@ -41,10 +41,13 @@ gitlab-compile-20:
 gitlab-compile-21:
 	 gitlab-runner exec docker compile --env VERSION=21 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
 
+gitlab-compile-22:
+	 gitlab-runner exec docker compile --env VERSION=22 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
+
 gitlab-compile-23:
 	 gitlab-runner exec docker compile --env VERSION=23 --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
 
-gitlab: gitlab-build gitlab-compile-16 gitlab-compile-17 gitlab-compile-19 gitlab-compile-20 gitlab-compile-21 gitlab-compile-23
+gitlab: gitlab-build gitlab-compile-16 gitlab-compile-17 gitlab-compile-19 gitlab-compile-20 gitlab-compile-21 gitlab-compile-22 gitlab-compile-23
 
 
 install: $(EXE)

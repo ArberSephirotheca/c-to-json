@@ -270,7 +270,7 @@ public:
   void VisitInjectedClassNameType(const InjectedClassNameType *ICNT);
   void VisitObjCInterfaceType(const ObjCInterfaceType *OIT);
   void VisitPackExpansionType(const PackExpansionType *PET);
-#if LLVM_VERSION_MAJOR < 23
+#if LLVM_VERSION_MAJOR < 22
   void VisitElaboratedType(const ElaboratedType *ET);
 #endif
   void VisitMacroQualifiedType(const MacroQualifiedType *MQT);

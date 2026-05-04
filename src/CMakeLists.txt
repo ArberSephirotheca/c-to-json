@@ -28,11 +28,11 @@ string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
 add_executable(c-to-json ${APP_SRC})
 add_executable(c-launch-params ${LAUNCH_PARAMS_SRC})
 
-# LLVM 23+ introduces circular static-library dependencies (e.g. clangDriver
+# LLVM 22+ introduces circular static-library dependencies (e.g. clangDriver
 # pulls in DependencyScanning which pulls in Tooling which pulls in Driver).
 # Wrap CLANG_LIBS in --start-group/--end-group on GNU ld so the linker does
 # multiple passes. macOS/ld64 doesn't need this and doesn't accept the flag.
-if(${CLANG_VERSION_MAJOR} GREATER_EQUAL 23 AND NOT APPLE AND NOT MSVC)
+if(${CLANG_VERSION_MAJOR} GREATER_EQUAL 22 AND NOT APPLE AND NOT MSVC)
   set(CLANG_LIBS_GROUPED -Wl,--start-group ${CLANG_LIBS} -Wl,--end-group)
 else()
   set(CLANG_LIBS_GROUPED ${CLANG_LIBS})

@@ -47,6 +47,21 @@ set(COMMON_LINK_LIBS
   ${CURSES_LIBRARIES}
   ${ZSTD_LIBRARY})
 
+if(MINGW)
+  # MSYS2's clang static archives are built expecting libLLVM.dll, so they
+  # leave __imp_ references (e.g. llvm::itaniumDemangle) that only resolve
+  # through libLLVM.dll.a -- add it explicitly. The NoneLoc statics inside
+  # clang::*ParmDecl::getDefaultArgument() also end up in mismatched COFF
+  # sections (.bss vs .data) between libclangFrontend.a and our TUs, so
+  # MinGW ld can't fold them; allow the duplicates. Finally, libclangDriver
+  # and libLLVMSupport call into version.dll and ntdll on Windows.
+  list(APPEND COMMON_LINK_LIBS
+    -Wl,--allow-multiple-definition
+    LLVM
+    version
+    ntdll)
+endif()
+
 target_link_libraries(c-to-json ${COMMON_LINK_LIBS})
 target_link_libraries(c-launch-params ${COMMON_LINK_LIBS})
 

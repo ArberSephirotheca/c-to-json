@@ -23,16 +23,17 @@ build-mac:
   before_script:
     - echo "started by ${GITLAB_USER_NAME} / @${GITLAB_USER_LOGIN}"
     - mkdir -p "$HOMEBREW_CACHE"
-    - time brew install llvm@${LLVM_VERSION} cmake pkg-config zstd
+    - brew install llvm@${LLVM_VERSION} cmake pkgconf zstd
   script:
     - cd "$CI_PROJECT_DIR"
     - export PATH="$HOMEBREW_PREFIX/opt/llvm@${LLVM_VERSION}/bin:$PATH"
     - llvm-config --link-static --libs > /dev/null
-    - time make -j$(sysctl -n hw.ncpu)
-    - time make bdist
+    - make -j$(sysctl -n hw.ncpu)
+    - make bdist
     - otool -L build/bin/c-to-json
   variables:
     HOMEBREW_NO_AUTO_UPDATE: 1
+    HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
     HOMEBREW_CACHE: ${CI_PROJECT_DIR}/.brew_cache
     LLVM_VERSION: 21
   artifacts:

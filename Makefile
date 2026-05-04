@@ -21,7 +21,7 @@ init:
 	@(test -f $(BUILD_DIR)/CMakeCache.txt || cmake -DCMAKE_BUILD_TYPE=Release -S . -B $(BUILD_DIR))
 
 $(EXE): init $(SRC)
-	cmake --build $(BUILD_DIR)
+	+cmake --build $(BUILD_DIR)
 
 gitlab-build:
 	 gitlab-runner exec docker build --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}

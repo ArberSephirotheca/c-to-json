@@ -3,3 +3,6 @@
 /dist
 /*.tar.gz
 /CLAUDE.md
+/.venv
+__pycache__/
+.pytest_cache/

@@ -35,6 +35,12 @@ init:
 $(EXE): init $(SRC)
 	+cmake --build $(BUILD_DIR)
 
+# Run the Python test harness against the locally-built binary. Deps are
+# managed via uv from the root pyproject.toml; first run materialises a
+# .venv automatically.
+test: $(EXE)
+	uv run pytest
+
 gitlab-build:
 	 gitlab-runner exec docker build --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
 

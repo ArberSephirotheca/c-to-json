@@ -1,0 +1,9 @@
+[project]
+name = "c-to-json-dev"
+version = "0"
+description = "Development tooling for c-to-json (Python test harness)."
+requires-python = ">=3.10"
+dependencies = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -12,7 +12,7 @@ FROM archlinux:latest
 
 RUN echo -e '\n[mingw64]\nSigLevel = Never\nServer = https://repo.msys2.org/mingw/mingw64\n' \
       >> /etc/pacman.conf && \
-    pacman -Syu --noconfirm --needed wine make && \
+    pacman -Syu --noconfirm --needed wine make zip && \
     pacman -S --noconfirm --needed --overwrite '*' --disable-download-timeout \
       mingw-w64-x86_64-clang \
       mingw-w64-x86_64-llvm \
@@ -29,7 +29,8 @@ ENV WINEPREFIX=/opt/wineprefix \
     WINEDLLOVERRIDES="mscoree=;mshtml=" \
     WINEPATH='Z:\mingw64\bin' \
     CMAKE_GENERATOR=Ninja \
-    MINGW64_ROOT=/mingw64
+    MINGW64_ROOT=/mingw64 \
+    WINDOWS_BUILD=1
 
 # Pre-create the wine prefix once so per-build invocations skip first-run
 # setup.

@@ -7,7 +7,19 @@ SRC = CMakeLists.txt src/CMakeLists.txt src/CToJSON.cpp src/JSONNodeDumper.cpp s
 
 CMAKE = cmake
 
-EXE = $(BUILD_DIR)/bin/c-to-json
+# WINDOWS_BUILD is set by the cross-compile docker image (docker/win.Dockerfile)
+# to flag that we're producing PE binaries. It drives the .exe suffix and the
+# .zip-vs-.tar.bz2 packaging choice.
+ifdef WINDOWS_BUILD
+EXEEXT := .exe
+BDIST_NAME := c-to-json-bin.zip
+else
+EXEEXT :=
+BDIST_NAME := c-to-json-bin.tar.bz2
+endif
+
+EXE = $(BUILD_DIR)/bin/c-to-json$(EXEEXT)
+BDIST_ARCHIVE = $(BUILD_DIR)/$(BDIST_NAME)
 
 DESTDIR = /usr/local
 BINDIR = $(DESTDIR)/bin
@@ -52,26 +64,33 @@ gitlab: gitlab-build gitlab-compile-16 gitlab-compile-17 gitlab-compile-19 gitla
 
 install: $(EXE)
 	mkdir -p $(BINDIR)
-	cp -a $(BUILD_DIR)/bin/c-to-json $(BINDIR)/
-	cp -a $(BUILD_DIR)/bin/c-launch-params $(BINDIR)/
+	cp -a $(BUILD_DIR)/bin/c-to-json$(EXEEXT) $(BINDIR)/
+	cp -a $(BUILD_DIR)/bin/c-launch-params$(EXEEXT) $(BINDIR)/
+ifeq ($(EXEEXT),)
 	strip $(BINDIR)/c-to-json
 	strip $(BINDIR)/c-launch-params
+endif
 	cp -a src/cu-to-json $(BINDIR)/
 	cp -a src/cu-launch-params $(BINDIR)/
 	mkdir -p $(SHAREDIR)/c-to-json
 	cp -a dist-include/ $(SHAREDIR)/c-to-json/include
 
 uninstall:
-	rm -f $(BINDIR)/c-to-json
+	rm -f $(BINDIR)/c-to-json$(EXEEXT)
 	rm -f $(BINDIR)/cu-to-json
-	rm -f $(BINDIR)/c-launch-params
+	rm -f $(BINDIR)/c-launch-params$(EXEEXT)
 	rm -f $(BINDIR)/cu-launch-params
 	rm -rf $(SHAREDIR)/c-to-json
 
 bdist:
 	$(eval TMP := $(shell mktemp -d))
 	$(MAKE) install DESTDIR=$(TMP)
-	tar jcvf $(BUILD_DIR)/c-to-json-bin.tar.bz2 -C $(TMP) .
+	rm -f $(BDIST_ARCHIVE)
+ifdef WINDOWS_BUILD
+	cd $(TMP) && zip -r $(abspath $(BDIST_ARCHIVE)) .
+else
+	tar jcvf $(BDIST_ARCHIVE) -C $(TMP) .
+endif
 	rm -rf $(TMP)
 
 clean:

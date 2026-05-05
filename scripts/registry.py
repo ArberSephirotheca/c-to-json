@@ -18,6 +18,8 @@ import argparse
 import shutil
 import subprocess
 import sys
+import tempfile
+import uuid
 from pathlib import Path
 
 import yaml
@@ -188,6 +190,51 @@ def cmd_test(args: argparse.Namespace) -> int:
     ])
 
 
+def cmd_extract(args: argparse.Namespace) -> int:
+    """Build the project inside an image, then `docker cp` the bdist archive
+    out. Saves to the current directory under the archive's own name unless
+    -o overrides. The image's Makefile picks the format (.tar.bz2 on
+    Linux/mac matrix, .zip on the Windows cross image)."""
+    require_docker()
+    validate(args.image)
+    if not image_exists_locally(args.image):
+        print(
+            f"error: {image_tag(args.image)} is not in the local docker cache.\n"
+            f"hint: run `{Path(__file__).name} build {args.image}` first.",
+            file=sys.stderr,
+        )
+        return 1
+    container = f"c-to-json-extract-{uuid.uuid4().hex[:8]}"
+    rc = run([
+        "docker", "run", "--name", container,
+        "--mount", f"type=bind,source={REPO_ROOT},target=/src,readonly",
+        "--tmpfs", "/src/build:rw,exec,size=2g",
+        "-w", "/src",
+        image_tag(args.image),
+        "bash", "-c",
+        "make && make bdist && mkdir -p /out && cp build/c-to-json-bin.* /out/",
+    ])
+    try:
+        if rc:
+            return rc
+        with tempfile.TemporaryDirectory() as staging:
+            cp_rc = run(["docker", "cp", f"{container}:/out/.", staging])
+            if cp_rc:
+                return cp_rc
+            files = list(Path(staging).iterdir())
+            if not files:
+                print("error: build succeeded but /out is empty", file=sys.stderr)
+                return 1
+            src = files[0]
+            dest = Path(args.output).resolve() if args.output else Path.cwd() / src.name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(dest))
+            print(f"Wrote: {dest}")
+            return 0
+    finally:
+        subprocess.run(["docker", "rm", container], capture_output=True)
+
+
 def cmd_list(_: argparse.Namespace) -> int:
     versions = matrix_versions()
     specials = special_images()
@@ -242,6 +289,18 @@ def main() -> int:
         help="shell command to run (default: make). Quote multi-arg commands.",
     )
     p_test.set_defaults(func=cmd_test)
+
+    p_extract = sub.add_parser(
+        "extract",
+        help="build inside an image and `docker cp` the bdist archive out "
+             "(default: into the current directory under its own name)",
+    )
+    p_extract.add_argument("image", help="image name (e.g. win, or 22 for llvm-22)")
+    p_extract.add_argument(
+        "-o", "--output", default=None,
+        help="destination file path (default: ./<artifact-name>)",
+    )
+    p_extract.set_defaults(func=cmd_extract)
 
     args = parser.parse_args()
     return args.func(args)

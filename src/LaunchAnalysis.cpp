@@ -19,6 +19,9 @@
 #include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/Basic/SourceLocation.h"
 #include "clang/Basic/SourceManager.h"
+#include "llvm/ADT/DenseSet.h"
+
+#include <deque>
 
 using namespace clang;
 
@@ -557,6 +560,94 @@ static void collectPathCondition(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Const-binding collection
+// ---------------------------------------------------------------------------
+
+// Populate R.ConstBindings: every host-local `const` VarDecl with an
+// initialiser that is reachable from the launch's emitted expressions
+// (Grid / Block / Args / PathCondition), transitively through each
+// binding's initialiser. Use sites are not rewritten — this is a
+// separate channel that surfaces `name == init` equalities to downstream
+// consumers without touching identifiers in the original slots.
+//
+// Filters:
+//   - Decl must be a local var of the host function.
+//   - Decl must be `const`-qualified and initialised.
+//   - Decl's address must not be taken anywhere in the host body (a
+//     pointer cast could in theory mutate it, defeating the const
+//     guarantee — be conservative).
+// Bindings are emitted in source order for deterministic output.
+static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
+  if (!R.HostFunction || !R.HostFunction->getBody())
+    return;
+  Stmt *Body = R.HostFunction->getBody();
+
+  llvm::DenseSet<const VarDecl *> Seen;
+  std::deque<const VarDecl *> Queue;
+
+  auto enqueueFreeVars = [&](const Expr *E) {
+    if (!E)
+      return;
+    CollectFreeVarsVisitor CV;
+    CV.TraverseStmt(const_cast<Expr *>(E));
+    for (const VarDecl *V : CV.Vars)
+      if (Seen.insert(V).second)
+        Queue.push_back(V);
+  };
+
+  // Seed from every Expr that gets emitted at this launch site.
+  enqueueFreeVars(R.Grid.X);
+  enqueueFreeVars(R.Grid.Y);
+  enqueueFreeVars(R.Grid.Z);
+  enqueueFreeVars(R.Block.X);
+  enqueueFreeVars(R.Block.Y);
+  enqueueFreeVars(R.Block.Z);
+  enqueueFreeVars(R.SharedMem);
+  enqueueFreeVars(R.Stream);
+  for (const Expr *A : R.Args)
+    enqueueFreeVars(A);
+  for (const auto &PC : R.PathCondition)
+    enqueueFreeVars(PC.Cond);
+
+  while (!Queue.empty()) {
+    const VarDecl *V = Queue.front();
+    Queue.pop_front();
+
+    if (!V->isLocalVarDecl())
+      continue;
+    if (!V->hasInit())
+      continue;
+    if (!V->getType().isConstQualified())
+      continue;
+    if (V->getParentFunctionOrMethod() != R.HostFunction)
+      continue;
+
+    AddressTakenVisitor AT(V);
+    AT.TraverseStmt(Body);
+    if (AT.Found)
+      continue;
+
+    LaunchRecord::ConstBinding B;
+    B.Decl = V;
+    B.Init = V->getInit();
+    R.ConstBindings.push_back(B);
+
+    // Walk the init for further DeclRefs — chained `const int b = a;
+    // const int a = expr;` should surface bindings for both a and b.
+    enqueueFreeVars(V->getInit());
+  }
+
+  // Source-order for stable JSON output.
+  const SourceManager &SM = Ctx.getSourceManager();
+  std::sort(R.ConstBindings.begin(), R.ConstBindings.end(),
+            [&SM](const LaunchRecord::ConstBinding &A,
+                  const LaunchRecord::ConstBinding &B) {
+              return SM.isBeforeInTranslationUnit(A.Decl->getBeginLoc(),
+                                                  B.Decl->getBeginLoc());
+            });
+}
+
 // Walk a `cudaLaunchKernel`-style first argument [(const void*)&kernel] back
 // to a FunctionDecl. Returns nullptr if it can't.
 static const FunctionDecl *resolveLaunchKernelTarget(const Expr *E) {
@@ -633,6 +724,7 @@ public:
       R.Args.push_back(KCE->getArg(I));
 
     collectPathCondition(KCE, R.HostFunction, Ctx, R.PathCondition);
+    collectConstBindings(R, Ctx);
 
     Launches.push_back(std::move(R));
     return true;
@@ -673,6 +765,7 @@ public:
     // R.Args stays empty; the emitter is expected to surface that.
 
     collectPathCondition(CE, R.HostFunction, Ctx, R.PathCondition);
+    collectConstBindings(R, Ctx);
 
     Launches.push_back(std::move(R));
 

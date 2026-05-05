@@ -1967,8 +1967,9 @@ void JSONDumper::emitLaunchParam(const cuda_launch::LaunchRecord &R,
   emitExprSlot("stream", R.Stream, Ctx, /*DefaultValue=*/0);
   // path_condition uses AddSingleChild, which writes an inline named
   // attribute and breaks if a labeled-array slot's lambdas are still
-  // pending in the parent — emit it before the args[] AddChild loop.
+  // pending in the parent — emit it before any labeled-array slots.
   emitPathCondition(R.PathCondition);
+  emitConstBindings(R.ConstBindings, Ctx);
 
   if (R.LaunchForm == cuda_launch::LaunchRecord::Form::RuntimeAPI) {
     JOS.attribute("notes",
@@ -2294,6 +2295,36 @@ void JSONDumper::emitStmtAsIsInline(const Stmt *S) {
     return;
   for (const Stmt *Sub : S->children())
     BaseTraverser::Visit(Sub);
+}
+
+void JSONDumper::emitConstBindings(
+    llvm::ArrayRef<cuda_launch::LaunchRecord::ConstBinding> Bindings,
+    ASTContext &Ctx) {
+  if (Bindings.empty())
+    return;
+  // Wrap in a single named slot so the streamer's labeled-array machinery
+  // (which only handles one labeled slot per parent) doesn't clash with
+  // the launch's `args` slot. Consumers iterate via `inner`.
+  std::vector<cuda_launch::LaunchRecord::ConstBinding> Owned(Bindings.begin(),
+                                                             Bindings.end());
+  NodeDumper.AddSingleChild(
+      "const_bindings", [this, Owned = std::move(Owned), &Ctx] {
+        auto &JOS = NodeDumper.JOS;
+        JOS.attribute("kind", "ConstBindings");
+        for (const auto &B : Owned) {
+          NodeDumper.AddChild([this, B, &Ctx] {
+            auto &JOS = NodeDumper.JOS;
+            JOS.attribute("kind", "ConstBinding");
+            JOS.attribute("name", B.Decl->getNameAsString());
+            JOS.attribute("type",
+                          llvm::json::Object{
+                              {"qualType", B.Decl->getType().getAsString()}});
+            NodeDumper.AddChild([this, Init = B.Init, &Ctx] {
+              emitResolvedExprBody(Init->IgnoreImplicit(), Ctx);
+            });
+          });
+        }
+      });
 }
 
 void JSONDumper::emitPathCondition(

@@ -103,6 +103,23 @@ struct LaunchRecord {
     bool Negated = false;
   };
   std::vector<PathConjunct> PathCondition;
+
+  // Const-local bindings reachable from this launch site. Each entry is a
+  // host-local `const`-qualified VarDecl with an initialiser that is in
+  // scope at the launch and is statically guaranteed not to change before
+  // the launch fires (`const` rules out reassignment; we additionally
+  // exclude vars whose address is taken anywhere in the host body, since
+  // a pointer cast could in principle defeat that). The set is populated
+  // by BFS: seeded from every DeclRef appearing in Grid / Block / Args /
+  // PathCondition, then extended by walking each binding's initialiser
+  // for further DeclRefs to const locals. Use sites are *not* rewritten —
+  // identifiers stay intact in their original slots; downstream consumers
+  // pick up the equality `name == init` from this list.
+  struct ConstBinding {
+    const clang::VarDecl *Decl = nullptr;
+    const clang::Expr *Init = nullptr;
+  };
+  std::vector<ConstBinding> ConstBindings;
 };
 
 // One launch site we couldn't analyse to completion. Currently the only

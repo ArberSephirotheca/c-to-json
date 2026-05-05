@@ -527,6 +527,15 @@ private:
                                  ASTContext &Ctx);
   void emitSyntheticMemberAxisBody(StringRef VarName, StringRef AxisName);
 
+  // Const-binding emission. One labeled-array slot "const_bindings" with
+  // an entry per ConstBinding; each entry carries the binding's name and
+  // its initialiser expression, the latter routed through
+  // emitResolvedExprBody so const-fold and pure-helper inlining apply
+  // *to the init* (use sites elsewhere in the launch are unchanged).
+  void emitConstBindings(
+      llvm::ArrayRef<cuda_launch::LaunchRecord::ConstBinding> Bindings,
+      ASTContext &Ctx);
+
   // Path-condition emission. Synthesizes a chain of && over the
   // surviving conjuncts (with each Negated entry wrapped in a
   // synthetic !), and emits as a single named slot named "path_condition".

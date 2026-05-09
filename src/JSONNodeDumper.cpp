@@ -106,13 +106,6 @@ void JSONNodeDumper::Visit(const Stmt *S) {
 
   if (const auto *E = dyn_cast<Expr>(S)) {
     JOS.attribute("type", createQualType(E->getType()));
-    const char *Category = nullptr;
-    switch (E->getValueKind()) {
-    case VK_LValue: Category = "lvalue"; break;
-    case VK_XValue: Category = "xvalue"; break;
-    case VK_PRValue: Category = "rvalue"; break;
-    }
-    JOS.attribute("valueCategory", Category);
   }
   InnerStmtVisitor::Visit(S);
 }
@@ -268,24 +261,13 @@ void JSONNodeDumper::writeBareSourceLocation(SourceLocation Loc) {
 void JSONNodeDumper::writeSourceLocation(SourceLocation Loc) {
   if (!SM)
     return;
-
-  SourceLocation Spelling = SM->getSpellingLoc(Loc);
-  SourceLocation Expansion = SM->getExpansionLoc(Loc);
-
-  if (Expansion != Spelling) {
-    // If the expansion and the spelling are different, output subobjects
-    // describing both locations.
-    JOS.attributeObject(
-        "spellingLoc", [Spelling, this] { writeBareSourceLocation(Spelling); });
-    JOS.attributeObject("expansionLoc", [Expansion, Loc, this] {
-      writeBareSourceLocation(Expansion);
-      // If there is a macro expansion, add extra information if the interesting
-      // bit is the macro arg expansion.
-      if (SM->isMacroArgExpansion(Loc))
-        JOS.attribute("isMacroArgExpansion", true);
-    });
-  } else
-    writeBareSourceLocation(Spelling);
+  // Always emit the expansion location flat. The previous spellingLoc /
+  // expansionLoc wrapper for macro-derived locations had no reader: faial
+  // only ever wants the expansion-side file/line/col, and the macro-vs-not
+  // distinction (carried by the wrapper plus isMacroArgExpansion) was
+  // unused. Flattening saves one nested object plus a full file/line/col
+  // triple per macro location.
+  writeBareSourceLocation(SM->getExpansionLoc(Loc));
 }
 
 void JSONNodeDumper::writeSourceRange(SourceRange R) {
@@ -377,11 +359,9 @@ createDefaultConstructorDefinitionData(const CXXRecordDecl *RD) {
   llvm::json::Object Ret;
 
   FIELD2("exists", hasDefaultConstructor);
-  FIELD2("trivial", hasTrivialDefaultConstructor);
   FIELD2("nonTrivial", hasNonTrivialDefaultConstructor);
   FIELD2("userProvided", hasUserProvidedDefaultConstructor);
   FIELD2("isConstexpr", hasConstexprDefaultConstructor);
-  FIELD2("needsImplicit", needsImplicitDefaultConstructor);
   FIELD2("defaultedIsConstexpr", defaultedDefaultConstructorIsConstexpr);
 
   return Ret;
@@ -392,12 +372,10 @@ createCopyConstructorDefinitionData(const CXXRecordDecl *RD) {
   llvm::json::Object Ret;
 
   FIELD2("simple", hasSimpleCopyConstructor);
-  FIELD2("trivial", hasTrivialCopyConstructor);
   FIELD2("nonTrivial", hasNonTrivialCopyConstructor);
   FIELD2("userDeclared", hasUserDeclaredCopyConstructor);
   FIELD2("hasConstParam", hasCopyConstructorWithConstParam);
   FIELD2("implicitHasConstParam", implicitCopyConstructorHasConstParam);
-  FIELD2("needsImplicit", needsImplicitCopyConstructor);
   FIELD2("needsOverloadResolution", needsOverloadResolutionForCopyConstructor);
   if (!RD->needsOverloadResolutionForCopyConstructor())
     FIELD2("defaultedIsDeleted", defaultedCopyConstructorIsDeleted);
@@ -411,10 +389,8 @@ createMoveConstructorDefinitionData(const CXXRecordDecl *RD) {
 
   FIELD2("exists", hasMoveConstructor);
   FIELD2("simple", hasSimpleMoveConstructor);
-  FIELD2("trivial", hasTrivialMoveConstructor);
   FIELD2("nonTrivial", hasNonTrivialMoveConstructor);
   FIELD2("userDeclared", hasUserDeclaredMoveConstructor);
-  FIELD2("needsImplicit", needsImplicitMoveConstructor);
   FIELD2("needsOverloadResolution", needsOverloadResolutionForMoveConstructor);
   if (!RD->needsOverloadResolutionForMoveConstructor())
     FIELD2("defaultedIsDeleted", defaultedMoveConstructorIsDeleted);
@@ -426,12 +402,10 @@ static llvm::json::Object
 createCopyAssignmentDefinitionData(const CXXRecordDecl *RD) {
   llvm::json::Object Ret;
 
-  FIELD2("trivial", hasTrivialCopyAssignment);
   FIELD2("nonTrivial", hasNonTrivialCopyAssignment);
   FIELD2("hasConstParam", hasCopyAssignmentWithConstParam);
   FIELD2("implicitHasConstParam", implicitCopyAssignmentHasConstParam);
   FIELD2("userDeclared", hasUserDeclaredCopyAssignment);
-  FIELD2("needsImplicit", needsImplicitCopyAssignment);
   FIELD2("needsOverloadResolution", needsOverloadResolutionForCopyAssignment);
 
   return Ret;
@@ -443,10 +417,8 @@ createMoveAssignmentDefinitionData(const CXXRecordDecl *RD) {
 
   FIELD2("exists", hasMoveAssignment);
   FIELD2("simple", hasSimpleMoveAssignment);
-  FIELD2("trivial", hasTrivialMoveAssignment);
   FIELD2("nonTrivial", hasNonTrivialMoveAssignment);
   FIELD2("userDeclared", hasUserDeclaredMoveAssignment);
-  FIELD2("needsImplicit", needsImplicitMoveAssignment);
   FIELD2("needsOverloadResolution", needsOverloadResolutionForMoveAssignment);
 
   return Ret;
@@ -458,10 +430,8 @@ createDestructorDefinitionData(const CXXRecordDecl *RD) {
 
   FIELD2("simple", hasSimpleDestructor);
   FIELD2("irrelevant", hasIrrelevantDestructor);
-  FIELD2("trivial", hasTrivialDestructor);
   FIELD2("nonTrivial", hasNonTrivialDestructor);
   FIELD2("userDeclared", hasUserDeclaredDestructor);
-  FIELD2("needsImplicit", needsImplicitDestructor);
   FIELD2("needsOverloadResolution", needsOverloadResolutionForDestructor);
   if (!RD->needsOverloadResolutionForDestructor())
     FIELD2("defaultedIsDeleted", defaultedDestructorIsDeleted);
@@ -1320,7 +1290,6 @@ void JSONNodeDumper::VisitPredefinedExpr(const PredefinedExpr *PE) {
 }
 
 void JSONNodeDumper::VisitUnaryOperator(const UnaryOperator *UO) {
-  JOS.attribute("isPostfix", UO->isPostfix());
   JOS.attribute("opcode", UnaryOperator::getOpcodeStr(UO->getOpcode()));
   if (!UO->canOverflow())
     JOS.attribute("canOverflow", false);
@@ -1388,7 +1357,6 @@ void JSONNodeDumper::VisitCXXThisExpr(const CXXThisExpr *TE) {
 }
 
 void JSONNodeDumper::VisitCastExpr(const CastExpr *CE) {
-  JOS.attribute("castKind", CE->getCastKindName());
   llvm::json::Array Path = createCastPath(CE);
   if (!Path.empty())
     JOS.attribute("path", std::move(Path));
@@ -2254,7 +2222,6 @@ void JSONDumper::emitSyntheticIntegerLiteralBody(int64_t V,
   auto &JOS = NodeDumper.JOS;
   JOS.attribute("kind", "IntegerLiteral");
   JOS.attribute("type", llvm::json::Object{{"qualType", TypeName.str()}});
-  JOS.attribute("valueCategory", "prvalue");
   JOS.attribute("value", std::to_string(V));
 }
 
@@ -2263,7 +2230,6 @@ void JSONDumper::emitSyntheticDim3CtorBody(const cuda_launch::Dim3Axes &A,
   auto &JOS = NodeDumper.JOS;
   JOS.attribute("kind", "CXXConstructExpr");
   JOS.attribute("type", llvm::json::Object{{"qualType", "dim3"}});
-  JOS.attribute("valueCategory", "prvalue");
   emitAxisChild(A.X, A, "x", Ctx);
   emitAxisChild(A.Y, A, "y", Ctx);
   emitAxisChild(A.Z, A, "z", Ctx);
@@ -2274,14 +2240,12 @@ void JSONDumper::emitSyntheticMemberAxisBody(StringRef VarName,
   auto &JOS = NodeDumper.JOS;
   JOS.attribute("kind", "MemberExpr");
   JOS.attribute("type", llvm::json::Object{{"qualType", "unsigned int"}});
-  JOS.attribute("valueCategory", "lvalue");
   JOS.attribute("name", AxisName.str());
   std::string VarNameOwned = VarName.str();
   NodeDumper.AddChild([this, VarNameOwned = std::move(VarNameOwned)] {
     auto &JOS = NodeDumper.JOS;
     JOS.attribute("kind", "DeclRefExpr");
     JOS.attribute("type", llvm::json::Object{{"qualType", "dim3"}});
-    JOS.attribute("valueCategory", "lvalue");
     JOS.attributeObject("referencedDecl", [&] {
       JOS.attribute("kind", "VarDecl");
       JOS.attribute("name", VarNameOwned);
@@ -2354,7 +2318,6 @@ void JSONDumper::emitSyntheticAndChainBody(
   auto &JOS = NodeDumper.JOS;
   JOS.attribute("kind", "BinaryOperator");
   JOS.attribute("type", llvm::json::Object{{"qualType", "bool"}});
-  JOS.attribute("valueCategory", "prvalue");
   JOS.attribute("opcode", "&&");
 
   cuda_launch::LaunchRecord::PathConjunct Last = Conjuncts.back();
@@ -2385,8 +2348,6 @@ void JSONDumper::emitSyntheticUnaryNotBody(const Expr *Sub) {
   auto &JOS = NodeDumper.JOS;
   JOS.attribute("kind", "UnaryOperator");
   JOS.attribute("type", llvm::json::Object{{"qualType", "bool"}});
-  JOS.attribute("valueCategory", "prvalue");
-  JOS.attribute("isPostfix", false);
   JOS.attribute("opcode", "!");
   NodeDumper.AddChild([this, Sub] { emitStmtAsIsInline(Sub); });
 }

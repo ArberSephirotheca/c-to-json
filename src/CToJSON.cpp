@@ -40,6 +40,12 @@ static cl::opt<bool> PrintId("print-id", cl::desc("Print object runtime identifi
                              cl::init(false),
                              cl::cat(AppCategory));
 
+static cl::opt<bool> LaunchParams(
+    "launch-params",
+    cl::desc("Run CUDA kernel-launch analysis and emit LaunchParam entries."),
+    cl::init(false),
+    cl::cat(AppCategory));
+
 // Output filename option
 static cl::opt<std::string> OutputFileName(
     "o", cl::init("-"),
@@ -62,6 +68,7 @@ public:
       auto &Context = D->getASTContext();
       SerializationOptions Opts;
       Opts.PrintId = PrintId.getValue();
+      Opts.LaunchParams = LaunchParams.getValue();
       JSONDumper P(Out, Context, Opts);
       P.Visit(D);
     } else {

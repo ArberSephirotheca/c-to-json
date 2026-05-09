@@ -1903,7 +1903,8 @@ void JSONDumper::Visit(const Decl *D) {
               D->getASTContext().getLocalCommentForDeclUncached(D))
         BaseTraverser::Visit(Comment, Comment);
       dumpDeclContext(cast<DeclContext>(D));
-      emitLaunchParams(D->getASTContext());
+      if (NodeDumper.Opts.LaunchParams)
+        emitLaunchParams(D->getASTContext());
 #if LLVM_VERSION_MAJOR >= 20
       (void)VisitLocs;
 #endif

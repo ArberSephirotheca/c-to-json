@@ -97,6 +97,7 @@ def run_c_to_json(fixture_name: str) -> dict:
     cp = subprocess.run(
         [
             str(C_TO_JSON),
+            "-launch-params",
             str(fixture_path),
             "--",
             "-x", "cuda",

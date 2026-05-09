@@ -29,18 +29,23 @@
 namespace clang {
 
 struct SerializationOptions {
-  SerializationOptions () : PrintId(false) {}
+  SerializationOptions () : PrintId(false), LaunchParams(false) {}
 
   SerializationOptions(const SerializationOptions &other):
-      PrintId(other.PrintId) {}
+      PrintId(other.PrintId), LaunchParams(other.LaunchParams) {}
   SerializationOptions& operator=(const SerializationOptions &other) {
     if (this != &other) {
       PrintId = other.PrintId;
+      LaunchParams = other.LaunchParams;
     }
     return *this;
   }
 
   bool PrintId;
+  // Opt-in: when true, emit one {"kind": "LaunchParam", ...} entry per CUDA
+  // launch site (and matching warnings) into TU.inner[]. Off by default
+  // because the analysis is CUDA-specific and adds material output.
+  bool LaunchParams;
 };
 
 class NodeStreamer {

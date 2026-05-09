@@ -148,7 +148,7 @@ public:
     FirstChild = SavedFirstChild;
   }
 
-  NodeStreamer(raw_ostream &OS) : JOS(OS, 2) {}
+  NodeStreamer(raw_ostream &OS) : JOS(OS, 0) {}
 };
 
 // Dumps AST nodes in JSON format. There is no implied stability for the

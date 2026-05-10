@@ -16,7 +16,10 @@
 #include "clang/ASTMatchers/ASTMatchFinder.h"
 #include "clang/AST/RecursiveASTVisitor.h"
 
+#include "CborBackend.h"
 #include "JSONNodeDumper.h"
+#include "JsonBackend.h"
+#include "OutputBackend.h"
 #include "clang/AST/ASTConsumer.h"
 
 using namespace clang::tooling;
@@ -46,6 +49,13 @@ static cl::opt<bool> LaunchParams(
     cl::init(false),
     cl::cat(AppCategory));
 
+static cl::opt<bool> EmitCbor(
+    "cbor",
+    cl::desc("Emit CBOR (RFC 8949) instead of JSON. Pipe through "
+             "`cbordump -j` to decode for inspection."),
+    cl::init(false),
+    cl::cat(AppCategory));
+
 // Output filename option
 static cl::opt<std::string> OutputFileName(
     "o", cl::init("-"),
@@ -58,8 +68,8 @@ class JSONPrinter : public ASTConsumer,
   typedef RecursiveASTVisitor<JSONPrinter> base;
 
 public:
-  JSONPrinter(raw_ostream &Out)
-      : Out(Out)
+  JSONPrinter(OutputBackend &OB)
+      : OB(OB)
       {}
 
   void HandleTranslationUnit(ASTContext &Context) override {
@@ -69,33 +79,34 @@ public:
       SerializationOptions Opts;
       Opts.PrintId = PrintId.getValue();
       Opts.LaunchParams = LaunchParams.getValue();
-      JSONDumper P(Out, Context, Opts);
+      JSONDumper P(OB, Context, Opts);
       P.Visit(D);
+      OB.flush();
     } else {
       base::TraverseDecl(D);
     }
   }
 
 private:
-  raw_ostream &Out;
+  OutputBackend &OB;
 };
 
 struct PrinterFactory {
 
-  PrinterFactory(raw_ostream &Out) : Out(Out)
+  PrinterFactory(OutputBackend &OB) : OB(OB)
     {}
 
   std::unique_ptr<clang::ASTConsumer> newASTConsumer() {
 #if LLVM_VERSION_MAJOR <= 9
-    return llvm::make_unique<JSONPrinter>(Out);
+    return llvm::make_unique<JSONPrinter>(OB);
 #else
-    return std::make_unique<JSONPrinter>(Out);
+    return std::make_unique<JSONPrinter>(OB);
 #endif
   }
 
   private:
 
-  raw_ostream &Out;
+  OutputBackend &OB;
 };
 
 static void error(Twine Message) {
@@ -110,11 +121,21 @@ int main(int argc, const char **argv) {
                     OptionsParser.getSourcePathList());
 
     std::error_code EC;
-    llvm::ToolOutputFile Out(OutputFileName, EC, llvm::sys::fs::OF_Text);
+    // CBOR is binary; use OF_None so raw bytes pass through (Windows would
+    // otherwise mangle 0x0A).
+    auto OpenFlags =
+        EmitCbor.getValue() ? llvm::sys::fs::OF_None : llvm::sys::fs::OF_Text;
+    llvm::ToolOutputFile Out(OutputFileName, EC, OpenFlags);
     if (EC)
         error(EC.message());
 
-    PrinterFactory ac(Out.os());
+    std::unique_ptr<OutputBackend> Backend;
+    if (EmitCbor.getValue())
+      Backend = std::make_unique<CborBackend>(Out.os());
+    else
+      Backend = std::make_unique<JsonBackend>(Out.os());
+
+    PrinterFactory ac(*Backend);
     auto result = Tool.run(newFrontendActionFactory(&ac).get());
 
     Out.keep();

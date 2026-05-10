@@ -2,8 +2,11 @@
 PREFIX="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && cd .. && pwd )"
 
 usage() {
-        echo "Usage: $0 [--launch-params] FILENAME ..."
+        echo "Usage: $0 [--launch-params] [--cbor] [-o OUT] [--print-id] FILENAME ..."
         echo -e "\t--launch-params\tEnable CUDA kernel-launch analysis"
+        echo -e "\t--cbor\t\tEmit CBOR (RFC 8949) instead of JSON"
+        echo -e "\t--print-id\tInclude object runtime identifiers in output"
+        echo -e "\t-o FILE\t\tWrite output to FILE (default stdout)"
         echo -e "\t... all remaining command line flags are passed to clang"
 }
 
@@ -14,10 +17,29 @@ fi
 
 c2j_args=()
 rest=()
+expect_o_value=0
 for arg in "$@"; do
+        if [ "$expect_o_value" -eq 1 ]; then
+                c2j_args+=("$arg")
+                expect_o_value=0
+                continue
+        fi
         case "$arg" in
                 --launch-params|-launch-params)
                         c2j_args+=(-launch-params)
+                        ;;
+                --cbor|-cbor)
+                        c2j_args+=(-cbor)
+                        ;;
+                --print-id|-print-id)
+                        c2j_args+=(-print-id)
+                        ;;
+                -o)
+                        c2j_args+=(-o)
+                        expect_o_value=1
+                        ;;
+                -o=*|-o*)
+                        c2j_args+=("$arg")
                         ;;
                 *)
                         rest+=("$arg")

@@ -13,6 +13,7 @@ include_directories(${CLANG_INCLUDE_DIRS})
 
 set(APP_SRC
   CToJSON.cpp
+  CborBackend.cpp
   JSONNodeDumper.cpp
   LaunchAnalysis.cpp
 )
@@ -20,6 +21,11 @@ set(APP_SRC
 set(LAUNCH_PARAMS_SRC
   LaunchParams.cpp
   LaunchAnalysis.cpp
+)
+
+set(BACKEND_TEST_SRC
+  test_backends.cpp
+  CborBackend.cpp
 )
 
 if(MINGW)
@@ -32,6 +38,7 @@ string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
 
 add_executable(c-to-json ${APP_SRC})
 add_executable(c-launch-params ${LAUNCH_PARAMS_SRC})
+add_executable(test-backends ${BACKEND_TEST_SRC})
 
 # LLVM 22+ introduces circular static-library dependencies (e.g. clangDriver
 # pulls in DependencyScanning which pulls in Tooling which pulls in Driver).
@@ -79,4 +86,5 @@ endif()
 
 target_link_libraries(c-to-json ${COMMON_LINK_LIBS})
 target_link_libraries(c-launch-params ${COMMON_LINK_LIBS})
+target_link_libraries(test-backends ${COMMON_LINK_LIBS})
 

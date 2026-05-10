@@ -24,7 +24,9 @@
 #include "clang/AST/ExprCXX.h"
 #include "llvm/Support/JSON.h"
 
+#include "JsonBackend.h"
 #include "LaunchAnalysis.h"
+#include "OutputBackend.h"
 
 namespace clang {
 
@@ -48,125 +50,21 @@ struct SerializationOptions {
   bool LaunchParams;
 };
 
-class NodeStreamer {
-  bool FirstChild = true;
-  bool TopLevel = true;
-  llvm::SmallVector<std::function<void(bool IsLastChild)>, 32> Pending;
-
-protected:
-  llvm::json::OStream JOS;
-
-public:
-  /// Add a child of the current node.  Calls DoAddChild without arguments
-  template <typename Fn> void AddChild(Fn DoAddChild) {
-    return AddChild("", DoAddChild);
-  }
-
-  /// Add a child of the current node with an optional label.
-  /// Calls DoAddChild without arguments.
-  template <typename Fn> void AddChild(StringRef Label, Fn DoAddChild) {
-    // If we're at the top level, there's nothing interesting to do; just
-    // run the dumper.
-    if (TopLevel) {
-      TopLevel = false;
-      JOS.objectBegin();
-
-      DoAddChild();
-
-      while (!Pending.empty()) {
-        Pending.back()(true);
-        Pending.pop_back();
-      }
-
-      JOS.objectEnd();
-      TopLevel = true;
-      return;
-    }
-
-    // We need to capture an owning-string in the lambda because the lambda
-    // is invoked in a deferred manner.
-    std::string LabelStr = !Label.empty() ? Label.str() : "inner";
-    bool WasFirstChild = FirstChild;
-    auto DumpWithIndent = [=](bool IsLastChild) {
-      if (WasFirstChild) {
-        JOS.attributeBegin(LabelStr);
-        JOS.arrayBegin();
-      }
-
-      FirstChild = true;
-      unsigned Depth = Pending.size();
-      JOS.objectBegin();
-
-      DoAddChild();
-
-      // If any children are left, they're the last at their nesting level.
-      // Dump those ones out now.
-      while (Depth < Pending.size()) {
-        Pending.back()(true);
-        this->Pending.pop_back();
-      }
-
-      JOS.objectEnd();
-
-      if (IsLastChild) {
-        JOS.arrayEnd();
-        JOS.attributeEnd();
-      }
-    };
-
-    if (FirstChild) {
-      Pending.push_back(std::move(DumpWithIndent));
-    } else {
-      Pending.back()(false);
-      Pending.back() = std::move(DumpWithIndent);
-    }
-    FirstChild = false;
-  }
-
-  /// Add a single named-attribute child whose value is one object (rather
-  /// than the labeled-array shape AddChild produces). The lambda body
-  /// writes the child's attributes via JOS / NodeDumper helpers, and may
-  /// queue further AddChild calls — those are drained at the end of the
-  /// lambda before the object is closed.
-  template <typename Fn>
-  void AddSingleChild(StringRef Label, Fn DoAddChild) {
-    JOS.attributeBegin(Label);
-    bool SavedFirstChild = FirstChild;
-    FirstChild = true;
-    unsigned Depth = Pending.size();
-    JOS.objectBegin();
-
-    DoAddChild();
-
-    while (Depth < Pending.size()) {
-      Pending.back()(true);
-      Pending.pop_back();
-    }
-
-    JOS.objectEnd();
-    JOS.attributeEnd();
-    FirstChild = SavedFirstChild;
-  }
-
-  NodeStreamer(raw_ostream &OS) : JOS(OS, 0) {}
-};
-
-// Dumps AST nodes in JSON format. There is no implied stability for the
-// content or format of the dump between major releases of Clang, other than it
-// being valid JSON output. Further, there is no requirement that the
-// information dumped is a complete representation of the AST, only that the
-// information presented is correct.
+// Dumps AST nodes via a pluggable OutputBackend. The class is named for
+// historical reasons; despite the name it is now backend-agnostic and can
+// drive a JsonBackend, CborBackend, or any other future implementation.
 class JSONNodeDumper
-    : public ConstAttrVisitor<JSONNodeDumper>,
+    : public OutputStreamer,
+      public ConstAttrVisitor<JSONNodeDumper>,
       public comments::ConstCommentVisitor<JSONNodeDumper, void,
                                            const comments::FullComment *>,
       public ConstTemplateArgumentVisitor<JSONNodeDumper>,
       public ConstStmtVisitor<JSONNodeDumper>,
       public TypeVisitor<JSONNodeDumper>,
-      public ConstDeclVisitor<JSONNodeDumper>,
-      public NodeStreamer {
+      public ConstDeclVisitor<JSONNodeDumper> {
   friend class JSONDumper;
 
+private:
   const SourceManager *SM;
   const ASTContext *Context;
   PrintingPolicy PrintPolicy;
@@ -185,9 +83,42 @@ class JSONNodeDumper
   using InnerDeclVisitor = ConstDeclVisitor<JSONNodeDumper>;
 
   void attributeOnlyIfTrue(StringRef Key, bool Value) {
+    // Routes through the abstract backend so all 90+ call sites convert
+    // without per-site edits. JsonBackend forwards to JOS, so JSON output
+    // is byte-identical; CBOR backends will receive the same semantic call.
     if (Value)
-      JOS.attribute(Key, Value);
+      OB.attribute(Key, Value);
   }
+
+  // Emits a "<Key>": <type> attribute via the abstract backend. Common case
+  // (no desugared form) is a flat string; otherwise emits a nested object
+  // with qualType / desugaredQualType. Mirrors createQualType semantics
+  // exactly so existing JOS-based callers can be migrated piecewise.
+  void writeQualType(llvm::StringRef Key, QualType QT, bool Desugar = true);
+
+  // Emits a "<Key>": { ... bare-decl-ref fields ... } attribute via the
+  // abstract backend. Wraps writeBareDeclRef inside an attributeObject;
+  // mirrors createBareDeclRef byte-for-byte for the JSON backend.
+  void writeBareDeclRefAsAttribute(llvm::StringRef Key, const Decl *D);
+
+  // Emits a QualType as a bare value (string in the common case, or a
+  // {qualType, desugaredQualType} object otherwise). Used inside arrays
+  // where there is no enclosing key. Counterpart of writeQualType.
+  void writeQualTypeValue(QualType QT, bool Desugar = true);
+
+  // Emits a bare-decl-ref as a bare object value (for use inside arrays).
+  // Counterpart of writeBareDeclRefAsAttribute.
+  void writeBareDeclRefValue(const Decl *D);
+
+  // Emits a CXXBaseSpecifier as a bare object value (for use inside arrays).
+  // Mirrors createCXXBaseSpecifier byte-for-byte for the JSON backend.
+  void writeCXXBaseSpecifierValue(const CXXBaseSpecifier &BS);
+
+  // Emits a "<Key>": { ... C++ record definition fields ... } via the
+  // abstract backend. Mirrors createCXXRecordDefinitionData (and its six
+  // file-static sub-helpers) byte-for-byte for the JSON backend.
+  void writeCXXRecordDefinitionData(llvm::StringRef Key,
+                                    const CXXRecordDecl *RD);
 
   // Writes the attributes of a SourceLocation object without.
   void writeBareSourceLocation(SourceLocation Loc);
@@ -199,38 +130,34 @@ class JSONNodeDumper
   void writeSourceLocation(SourceLocation Loc);
   void writeSourceRange(SourceRange R);
   std::string createPointerRepresentation(const void *Ptr);
-  llvm::json::Object createQualType(QualType QT, bool Desugar = true);
-  llvm::json::Object createBareDeclRef(const Decl *D);
   void writeBareDeclRef(const Decl *D);
-  llvm::json::Object createCXXRecordDefinitionData(const CXXRecordDecl *RD);
-  llvm::json::Object createCXXBaseSpecifier(const CXXBaseSpecifier &BS);
   std::string createAccessSpecifier(AccessSpecifier AS);
-  llvm::json::Array createCastPath(const CastExpr *C);
 
   void writePreviousDeclImpl(...) {}
 
   template <typename T> void writePreviousDeclImpl(const Mergeable<T> *D) {
     const T *First = D->getFirstDecl();
     if (First != D)
-      JOS.attribute("firstRedecl", createPointerRepresentation(First));
+      OB.attribute("firstRedecl", createPointerRepresentation(First));
   }
 
   template <typename T> void writePreviousDeclImpl(const Redeclarable<T> *D) {
     const T *Prev = D->getPreviousDecl();
     if (Prev)
-      JOS.attribute("previousDecl", createPointerRepresentation(Prev));
+      OB.attribute("previousDecl", createPointerRepresentation(Prev));
   }
   void addPreviousDeclaration(const Decl *D);
 
   StringRef getCommentCommandName(unsigned CommandID) const;
 
 public:
-  JSONNodeDumper(raw_ostream &OS,
+  JSONNodeDumper(OutputBackend &OB,
                                const SourceManager *SM,
                                const PrintingPolicy &PrintPolicy,
                                const comments::CommandTraits *Traits,
                                const SerializationOptions &Opts)
-      : NodeStreamer(OS), SM(SM), PrintPolicy(PrintPolicy),
+      : OutputStreamer(OB),
+        SM(SM), PrintPolicy(PrintPolicy),
         Traits(Traits), LastLocLine(0), Opts(Opts) {}
 
 
@@ -467,21 +394,14 @@ class JSONDumper : public ASTNodeTraverser<JSONDumper, JSONNodeDumper> {
   }
 
 public:
-  JSONDumper(raw_ostream &OS, ASTContext &Ctx, const SerializationOptions &Opts)
-      : JSONDumper(OS, &Ctx.getCommentCommandTraits(),
+  JSONDumper(OutputBackend &OB, ASTContext &Ctx,
+             const SerializationOptions &Opts)
+      : JSONDumper(OB, &Ctx.getCommentCommandTraits(),
                    &Ctx.getSourceManager(), Ctx.getPrintingPolicy(), Opts) {}
-/*
-  JSONDumper(raw_ostream &OS)
-      : JSONDumper(OS, nullptr, nullptr) {}
-  JSONDumper(raw_ostream &OS, const comments::CommandTraits *Traits,
-            const SourceManager *SM)
-      : JSONDumper(OS, Traits, SM, LangOptions()) {}
- */
-  JSONDumper(raw_ostream &OS, const comments::CommandTraits *Traits,
-            const SourceManager *SM,
-            const PrintingPolicy &PrintPolicy,
-            const SerializationOptions &Opts)
-      : NodeDumper(OS, SM, PrintPolicy, Traits, Opts) {}
+  JSONDumper(OutputBackend &OB, const comments::CommandTraits *Traits,
+             const SourceManager *SM, const PrintingPolicy &PrintPolicy,
+             const SerializationOptions &Opts)
+      : NodeDumper(OB, SM, PrintPolicy, Traits, Opts) {}
 
   JSONNodeDumper &doGetNodeDelegate() { return NodeDumper; }
 

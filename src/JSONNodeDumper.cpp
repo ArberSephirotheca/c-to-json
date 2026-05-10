@@ -1079,8 +1079,8 @@ void JSONNodeDumper::VisitObjCCategoryDecl(const ObjCCategoryDecl *D) {
   writeBareDeclRefAsAttribute("interface", D->getClassInterface());
   writeBareDeclRefAsAttribute("implementation", D->getImplementation());
 
-  if (D->protocols().begin() != D->protocols().end()) {
-    OB.attributeArray("protocols", [&] {
+  if (D->protocol_size()) {
+    OB.attributeArrayN("protocols", D->protocol_size(), [&] {
       for (const auto *P : D->protocols())
         writeBareDeclRefValue(P);
     });
@@ -1096,8 +1096,8 @@ void JSONNodeDumper::VisitObjCCategoryImplDecl(const ObjCCategoryImplDecl *D) {
 void JSONNodeDumper::VisitObjCProtocolDecl(const ObjCProtocolDecl *D) {
   VisitNamedDecl(D);
 
-  if (D->protocols().begin() != D->protocols().end()) {
-    OB.attributeArray("protocols", [&] {
+  if (D->protocol_size()) {
+    OB.attributeArrayN("protocols", D->protocol_size(), [&] {
       for (const auto *P : D->protocols())
         writeBareDeclRefValue(P);
     });
@@ -1109,6 +1109,9 @@ void JSONNodeDumper::VisitObjCInterfaceDecl(const ObjCInterfaceDecl *D) {
   writeBareDeclRefAsAttribute("super", D->getSuperClass());
   writeBareDeclRefAsAttribute("implementation", D->getImplementation());
 
+  // ObjCInterfaceDecl doesn't expose protocol_size() directly (unlike
+  // ObjCCategoryDecl/ObjCProtocolDecl). Stay indefinite-length here;
+  // ObjC interfaces are essentially absent from CUDA output.
   if (D->protocols().begin() != D->protocols().end()) {
     OB.attributeArray("protocols", [&] {
       for (const auto *P : D->protocols())

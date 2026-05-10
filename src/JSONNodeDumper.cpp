@@ -22,19 +22,6 @@
 #endif
 using namespace clang;
 
-void JSONNodeDumper::addPreviousDeclaration(const Decl *D) {
-  switch (D->getKind()) {
-#define DECL(DERIVED, BASE)                                                    \
-  case Decl::DERIVED:                                                          \
-    return writePreviousDeclImpl(cast<DERIVED##Decl>(D));
-#define ABSTRACT_DECL(DECL)
-#include "clang/AST/DeclNodes.inc"
-#undef ABSTRACT_DECL
-#undef DECL
-  }
-  llvm_unreachable("Decl that isn't part of DeclNodes.inc!");
-}
-
 void JSONNodeDumper::Visit(const concepts::Requirement *R) {
    if (!R)
      return;
@@ -167,11 +154,6 @@ void JSONNodeDumper::Visit(const Decl *D) {
   else if (D->isThisDeclarationReferenced())
     OB.attribute("isReferenced", true);
 
-  if (D->getLexicalDeclContext() != D->getDeclContext())
-    OB.attribute("parentDeclContext",
-                  createPointerRepresentation(D->getDeclContext()));
-
-  addPreviousDeclaration(D);
   InnerDeclVisitor::Visit(D);
 }
 
@@ -1306,7 +1288,6 @@ void JSONNodeDumper::VisitMemberExpr(const MemberExpr *ME) {
   ValueDecl *VD = ME->getMemberDecl();
   OB.attribute("name", VD && VD->getDeclName() ? VD->getNameAsString() : "");
   OB.attribute("isArrow", ME->isArrow());
-  OB.attribute("referencedMemberDecl", createPointerRepresentation(VD));
   switch (ME->isNonOdrUse()) {
   case NOUR_None: break;
   case NOUR_Unevaluated: OB.attribute("nonOdrUseReason", "unevaluated"); break;

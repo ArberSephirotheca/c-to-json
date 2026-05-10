@@ -133,21 +133,6 @@ private:
   void writeBareDeclRef(const Decl *D);
   std::string createAccessSpecifier(AccessSpecifier AS);
 
-  void writePreviousDeclImpl(...) {}
-
-  template <typename T> void writePreviousDeclImpl(const Mergeable<T> *D) {
-    const T *First = D->getFirstDecl();
-    if (First != D)
-      OB.attribute("firstRedecl", createPointerRepresentation(First));
-  }
-
-  template <typename T> void writePreviousDeclImpl(const Redeclarable<T> *D) {
-    const T *Prev = D->getPreviousDecl();
-    if (Prev)
-      OB.attribute("previousDecl", createPointerRepresentation(Prev));
-  }
-  void addPreviousDeclaration(const Decl *D);
-
   StringRef getCommentCommandName(unsigned CommandID) const;
 
 public:

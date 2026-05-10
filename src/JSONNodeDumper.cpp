@@ -115,7 +115,6 @@ void JSONNodeDumper::Visit(QualType T) {
   dumpId(T.getAsOpaquePtr());
   OB.attribute("kind", "QualType");
   writeQualType("type", T);
-  OB.attribute("qualifiers", T.split().Quals.getAsString());
 }
 
 #if LLVM_VERSION_MAJOR >= 19
@@ -480,7 +479,6 @@ void JSONNodeDumper::VisitFunctionType(const FunctionType *T) {
   attributeOnlyIfTrue("producesResult", E.getProducesResult());
   if (E.getHasRegParm())
     OB.attribute("regParm", E.getRegParm());
-  OB.attribute("cc", FunctionType::getNameForCallConv(E.getCC()));
 }
 
 void JSONNodeDumper::VisitFunctionProtoType(const FunctionProtoType *T) {
@@ -856,9 +854,6 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   VisitNamedDecl(VD);
   writeQualType("type", VD->getType());
 
-  StorageClass SC = VD->getStorageClass();
-  if (SC != SC_None)
-    OB.attribute("storageClass", VarDecl::getStorageClassSpecifierString(SC));
   switch (VD->getTLSKind()) {
   case VarDecl::TLS_Dynamic: OB.attribute("tls", "dynamic"); break;
   case VarDecl::TLS_Static: OB.attribute("tls", "static"); break;
@@ -868,16 +863,6 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   attributeOnlyIfTrue("inline", VD->isInline());
   attributeOnlyIfTrue("constexpr", VD->isConstexpr());
   attributeOnlyIfTrue("modulePrivate", VD->isModulePrivate());
-  if (VD->hasInit()) {
-    switch (VD->getInitStyle()) {
-    case VarDecl::CInit: OB.attribute("init", "c");  break;
-    case VarDecl::CallInit: OB.attribute("init", "call"); break;
-    case VarDecl::ListInit: OB.attribute("init", "list"); break;
-#if LLVM_VERSION_MAJOR >= 16
-    case VarDecl::ParenListInit: OB.attribute("init", "paren_list"); break;
-#endif
-    }
-  }
   attributeOnlyIfTrue("isParameterPack", VD->isParameterPack());
 }
 
@@ -893,9 +878,6 @@ void JSONNodeDumper::VisitFieldDecl(const FieldDecl *FD) {
 void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   VisitNamedDecl(FD);
   writeQualType("type", FD->getType());
-  StorageClass SC = FD->getStorageClass();
-  if (SC != SC_None)
-    OB.attribute("storageClass", VarDecl::getStorageClassSpecifierString(SC));
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());
 #if LLVM_VERSION_MAJOR >= 18
@@ -954,7 +936,6 @@ void JSONNodeDumper::VisitEnumConstantDecl(const EnumConstantDecl *ECD) {
 
 void JSONNodeDumper::VisitRecordDecl(const RecordDecl *RD) {
   VisitNamedDecl(RD);
-  OB.attribute("tagUsed", RD->getKindName());
   attributeOnlyIfTrue("completeDefinition", RD->isCompleteDefinition());
 }
 void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {
@@ -975,7 +956,6 @@ void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {
 
 void JSONNodeDumper::VisitTemplateTypeParmDecl(const TemplateTypeParmDecl *D) {
   VisitNamedDecl(D);
-  OB.attribute("tagUsed", D->wasDeclaredWithTypename() ? "typename" : "class");
   OB.attribute("depth", D->getDepth());
   OB.attribute("index", D->getIndex());
   attributeOnlyIfTrue("isParameterPack", D->isParameterPack());
@@ -1237,7 +1217,6 @@ void JSONNodeDumper::VisitObjCSubscriptRefExpr(
 void JSONNodeDumper::VisitObjCIvarRefExpr(const ObjCIvarRefExpr *OIRE) {
   writeBareDeclRefAsAttribute("decl", OIRE->getDecl());
   attributeOnlyIfTrue("isFreeIvar", OIRE->isFreeIvar());
-  OB.attribute("isArrow", OIRE->isArrow());
 }
 
 void JSONNodeDumper::VisitObjCBoolLiteralExpr(const ObjCBoolLiteralExpr *OBLE) {
@@ -1249,12 +1228,6 @@ void JSONNodeDumper::VisitDeclRefExpr(const DeclRefExpr *DRE) {
   if (DRE->getDecl() != DRE->getFoundDecl())
     writeBareDeclRefAsAttribute("foundReferencedDecl",
                                 DRE->getFoundDecl());
-  switch (DRE->isNonOdrUse()) {
-  case NOUR_None: break;
-  case NOUR_Unevaluated: OB.attribute("nonOdrUseReason", "unevaluated"); break;
-  case NOUR_Constant: OB.attribute("nonOdrUseReason", "constant"); break;
-  case NOUR_Discarded: OB.attribute("nonOdrUseReason", "discarded"); break;
-  }
 }
 
 void JSONNodeDumper::VisitPredefinedExpr(const PredefinedExpr *PE) {
@@ -1263,8 +1236,6 @@ void JSONNodeDumper::VisitPredefinedExpr(const PredefinedExpr *PE) {
 
 void JSONNodeDumper::VisitUnaryOperator(const UnaryOperator *UO) {
   OB.attribute("opcode", UnaryOperator::getOpcodeStr(UO->getOpcode()));
-  if (!UO->canOverflow())
-    OB.attribute("canOverflow", false);
 }
 
 void JSONNodeDumper::VisitBinaryOperator(const BinaryOperator *BO) {
@@ -1283,17 +1254,8 @@ void JSONNodeDumper::VisitCompoundAssignOperator(
 }
 
 void JSONNodeDumper::VisitMemberExpr(const MemberExpr *ME) {
-  // Note, we always write this Boolean field because the information it conveys
-  // is critical to understanding the AST node.
   ValueDecl *VD = ME->getMemberDecl();
   OB.attribute("name", VD && VD->getDeclName() ? VD->getNameAsString() : "");
-  OB.attribute("isArrow", ME->isArrow());
-  switch (ME->isNonOdrUse()) {
-  case NOUR_None: break;
-  case NOUR_Unevaluated: OB.attribute("nonOdrUseReason", "unevaluated"); break;
-  case NOUR_Constant: OB.attribute("nonOdrUseReason", "constant"); break;
-  case NOUR_Discarded: OB.attribute("nonOdrUseReason", "discarded"); break;
-  }
 }
 #if LLVM_VERSION_MAJOR >= 18
 #define CXX_NEW_INITIALIZATION_STYLE_NONE CXXNewInitializationStyle::None
@@ -1390,7 +1352,6 @@ void JSONNodeDumper::VisitSizeOfPackExpr(const SizeOfPackExpr *SOPE) {
 
 void JSONNodeDumper::VisitUnresolvedLookupExpr(
     const UnresolvedLookupExpr *ULE) {
-  OB.attribute("usesADL", ULE->requiresADL());
   OB.attribute("name", ULE->getName().getAsString());
 
   OB.attributeArray("lookups", [this, ULE] {
@@ -1529,7 +1490,6 @@ void JSONNodeDumper::VisitMaterializeTemporaryExpr(
 
 void JSONNodeDumper::VisitCXXDependentScopeMemberExpr(
     const CXXDependentScopeMemberExpr *DSME) {
-  OB.attribute("isArrow", DSME->isArrow());
   OB.attribute("member", DSME->getMember().getAsString());
   attributeOnlyIfTrue("hasTemplateKeyword", DSME->hasTemplateKeyword());
   attributeOnlyIfTrue("hasExplicitTemplateArgs",

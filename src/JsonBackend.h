@@ -80,6 +80,8 @@ public:
   void objectBegin() override { JOS.objectBegin(); }
   void objectEnd() override { JOS.objectEnd(); }
   void arrayBegin() override { JOS.arrayBegin(); }
+  // JSON has no definite-length form; element count is ignored.
+  void arrayBeginN(size_t /*N*/) override { JOS.arrayBegin(); }
   void arrayEnd() override { JOS.arrayEnd(); }
 
   void value(llvm::StringRef V) override { JOS.value(V); }

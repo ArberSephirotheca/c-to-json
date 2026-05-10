@@ -497,7 +497,7 @@ void JSONNodeDumper::VisitFunctionProtoType(const FunctionProtoType *T) {
   case EST_DynamicNone:
   case EST_Dynamic: {
     OB.attribute("exceptionSpec", "throw");
-    OB.attributeArray("exceptionTypes", [&] {
+    OB.attributeArrayN("exceptionTypes", E.ExceptionSpec.Exceptions.size(), [&] {
       for (QualType QT : E.ExceptionSpec.Exceptions)
         writeQualTypeValue(QT);
     });
@@ -900,7 +900,7 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   // template and the argument values that produced it.
   if (const TemplateArgumentList *TAL =
           FD->getTemplateSpecializationArgs()) {
-    OB.attributeArray("templateArgs", [TAL, this] {
+    OB.attributeArrayN("templateArgs", TAL->size(), [TAL, this] {
       for (const TemplateArgument &TA : TAL->asArray())
         OB.object([&TA, this] { Visit(TA); });
     });
@@ -947,7 +947,7 @@ void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {
 
   writeCXXRecordDefinitionData("definitionData", RD);
   if (RD->getNumBases()) {
-    OB.attributeArray("bases", [this, RD] {
+    OB.attributeArrayN("bases", RD->getNumBases(), [this, RD] {
       for (const auto &Spec : RD->bases())
         writeCXXBaseSpecifierValue(Spec);
     });
@@ -1294,7 +1294,7 @@ void JSONNodeDumper::VisitCXXThisExpr(const CXXThisExpr *TE) {
 
 void JSONNodeDumper::VisitCastExpr(const CastExpr *CE) {
   if (!CE->path_empty()) {
-    OB.attributeArray("path", [&] {
+    OB.attributeArrayN("path", CE->path_size(), [&] {
       for (auto I = CE->path_begin(), E = CE->path_end(); I != E; ++I) {
         const CXXBaseSpecifier *Base = *I;
         const auto *RD = cast<CXXRecordDecl>(
@@ -1354,7 +1354,7 @@ void JSONNodeDumper::VisitUnresolvedLookupExpr(
     const UnresolvedLookupExpr *ULE) {
   OB.attribute("name", ULE->getName().getAsString());
 
-  OB.attributeArray("lookups", [this, ULE] {
+  OB.attributeArrayN("lookups", ULE->getNumDecls(), [this, ULE] {
     for (const NamedDecl *D : ULE->decls())
       writeBareDeclRefValue(D);
   });
@@ -1438,7 +1438,7 @@ void JSONNodeDumper::VisitExprWithCleanups(const ExprWithCleanups *EWC) {
     attributeOnlyIfTrue("cleanupsHaveSideEffects",
                         EWC->cleanupsHaveSideEffects());
     if (EWC->getNumObjects()) {
-        OB.attributeArray("cleanups", [this, EWC] {
+        OB.attributeArrayN("cleanups", EWC->getNumObjects(), [this, EWC] {
         for (const ExprWithCleanups::CleanupObject &CO : EWC->getObjects())
             if (auto *BD = CO.dyn_cast<BlockDecl *>()) {
               writeBareDeclRefValue(BD);
@@ -1496,7 +1496,8 @@ void JSONNodeDumper::VisitCXXDependentScopeMemberExpr(
                       DSME->hasExplicitTemplateArgs());
 
   if (DSME->getNumTemplateArgs()) {
-    OB.attributeArray("explicitTemplateArgs", [DSME, this] {
+    OB.attributeArrayN("explicitTemplateArgs", DSME->getNumTemplateArgs(),
+                       [DSME, this] {
       for (const TemplateArgumentLoc &TAL : DSME->template_arguments())
         OB.object(
             [&TAL, this] { Visit(TAL.getArgument(), TAL.getSourceRange()); });
@@ -1529,7 +1530,8 @@ void JSONNodeDumper::VisitDependentScopeDeclRefExpr(
                       DSDRE->hasExplicitTemplateArgs());
 
   if (DSDRE->getNumTemplateArgs()) {
-    OB.attributeArray("explicitTemplateArgs", [DSDRE, this] {
+    OB.attributeArrayN("explicitTemplateArgs", DSDRE->getNumTemplateArgs(),
+                       [DSDRE, this] {
       for (const TemplateArgumentLoc &TAL : DSDRE->template_arguments())
         OB.object(
             [&TAL, this] { Visit(TAL.getArgument(), TAL.getSourceRange()); });
@@ -1610,7 +1612,9 @@ void JSONNodeDumper::VisitGCCAsmStmt(const GCCAsmStmt *AS) {
 
   // Per-operand constraints (outputs first, then inputs), in the same order
   // that operand expressions appear in `inner`.
-  OB.attributeArray("constraints", [AS, this] {
+  OB.attributeArrayN("constraints",
+                     AS->getNumOutputs() + AS->getNumInputs(),
+                     [AS, this] {
     for (unsigned i = 0, n = AS->getNumOutputs(); i != n; ++i)
       OB.value(AS->getOutputConstraint(i));
     for (unsigned i = 0, n = AS->getNumInputs(); i != n; ++i)
@@ -1618,7 +1622,7 @@ void JSONNodeDumper::VisitGCCAsmStmt(const GCCAsmStmt *AS) {
   });
 
   if (AS->getNumClobbers() > 0) {
-    OB.attributeArray("clobbers", [AS, this] {
+    OB.attributeArrayN("clobbers", AS->getNumClobbers(), [AS, this] {
       for (unsigned i = 0, n = AS->getNumClobbers(); i != n; ++i)
         OB.value(AS->getClobber(i));
     });
@@ -1670,7 +1674,7 @@ void JSONNodeDumper::VisitExpressionTemplateArgument(
 }
 void JSONNodeDumper::VisitPackTemplateArgument(const TemplateArgument &TA) {
   OB.attribute("isPack", true);
-  OB.attributeArray("inner", [&TA, this] {
+  OB.attributeArrayN("inner", TA.pack_size(), [&TA, this] {
     for (const TemplateArgument &Elt : TA.pack_elements())
       OB.object([&Elt, this] { Visit(Elt); });
   });
@@ -1702,7 +1706,7 @@ void JSONNodeDumper::visitHTMLStartTagComment(
   attributeOnlyIfTrue("malformed", C->isMalformed());
 
   if (C->getNumAttrs()) {
-    OB.attributeArray("attrs", [&] {
+    OB.attributeArrayN("attrs", C->getNumAttrs(), [&] {
       for (unsigned I = 0, E = C->getNumAttrs(); I < E; ++I) {
         OB.object([&] {
           OB.attribute("name", C->getAttr(I).Name);
@@ -1723,7 +1727,7 @@ void JSONNodeDumper::visitBlockCommandComment(
   OB.attribute("name", getCommentCommandName(C->getCommandID()));
 
   if (C->getNumArgs()) {
-    OB.attributeArray("args", [&] {
+    OB.attributeArrayN("args", C->getNumArgs(), [&] {
       for (unsigned I = 0, E = C->getNumArgs(); I < E; ++I)
         OB.value(C->getArgText(I));
     });
@@ -1764,7 +1768,7 @@ void JSONNodeDumper::visitTParamCommandComment(
                                                 : C->getParamNameAsWritten());
   if (C->isPositionValid()) {
     if (C->getDepth()) {
-      OB.attributeArray("positions", [&] {
+      OB.attributeArrayN("positions", C->getDepth(), [&] {
         for (unsigned I = 0, E = C->getDepth(); I < E; ++I)
           OB.value(C->getIndex(I));
       });
@@ -1866,7 +1870,7 @@ void JSONDumper::emitLaunchParam(const cuda_launch::LaunchRecord &R,
   if (R.Kernel) {
     if (const TemplateArgumentList *TAL =
             R.Kernel->getTemplateSpecializationArgs()) {
-      OB.attributeArray("template_args", [&] {
+      OB.attributeArrayN("template_args", TAL->size(), [&] {
         for (unsigned I = 0, N = TAL->size(); I < N; ++I) {
           OB.object([&] { NodeDumper.Visit(TAL->get(I)); });
         }
@@ -1887,7 +1891,7 @@ void JSONDumper::emitLaunchParam(const cuda_launch::LaunchRecord &R,
   if (R.LaunchForm == cuda_launch::LaunchRecord::Form::RuntimeAPI) {
     OB.attribute("notes",
                   "cudaLaunchKernel: kernel-arg aggregate not inspected");
-    OB.attributeArray("args", [] {});
+    OB.attributeArrayN("args", 0, [] {});
   } else {
     for (const Expr *A : R.Args)
       NodeDumper.AddChild("args",

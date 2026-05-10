@@ -123,23 +123,32 @@ void CborBackend::attributeEnd() {
 
 void CborBackend::objectBegin() {
   writeByte(INDEF_MAP);
-  ContainerStack.push_back(Map);
+  ContainerStack.push_back(IndefMap);
 }
 void CborBackend::objectEnd() {
-  assert(!ContainerStack.empty() && ContainerStack.back() == Map &&
+  assert(!ContainerStack.empty() && ContainerStack.back() == IndefMap &&
          "objectEnd without matching objectBegin");
   ContainerStack.pop_back();
   writeByte(BREAK);
 }
 void CborBackend::arrayBegin() {
   writeByte(INDEF_ARRAY);
-  ContainerStack.push_back(Array);
+  ContainerStack.push_back(IndefArray);
+}
+void CborBackend::arrayBeginN(size_t N) {
+  writeHead(MAJOR_ARRAY, static_cast<uint64_t>(N));
+  ContainerStack.push_back(DefArray);
 }
 void CborBackend::arrayEnd() {
-  assert(!ContainerStack.empty() && ContainerStack.back() == Array &&
-         "arrayEnd without matching arrayBegin");
+  assert(!ContainerStack.empty() &&
+         (ContainerStack.back() == IndefArray ||
+          ContainerStack.back() == DefArray) &&
+         "arrayEnd without matching arrayBegin/arrayBeginN");
+  ContainerKind K = ContainerStack.back();
   ContainerStack.pop_back();
-  writeByte(BREAK);
+  if (K == IndefArray)
+    writeByte(BREAK);
+  // DefArray needs no break byte; the header carried the count.
 }
 
 void CborBackend::value(llvm::StringRef V) { writeTextString(V); }

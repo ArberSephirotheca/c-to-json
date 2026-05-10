@@ -23,10 +23,11 @@ namespace clang {
 class CborBackend : public OutputBackend {
   llvm::raw_ostream &Out;
 
-  // Container-stack tracking — only used to assert that begin/end calls are
-  // matched correctly. Not required by CBOR itself, but cheap insurance
-  // against visitor bugs that would otherwise corrupt the stream silently.
-  enum ContainerKind : uint8_t { Map, Array };
+  // Container-stack tracking — used to (a) assert that begin/end calls are
+  // matched correctly, and (b) decide whether arrayEnd needs to write a
+  // CBOR break byte. Indefinite-length forms terminate with 0xFF;
+  // definite-length forms (header carries the element count) do not.
+  enum ContainerKind : uint8_t { IndefMap, IndefArray, DefArray };
   llvm::SmallVector<ContainerKind, 32> ContainerStack;
 
   void writeByte(uint8_t B);
@@ -56,6 +57,7 @@ public:
   void objectBegin() override;
   void objectEnd() override;
   void arrayBegin() override;
+  void arrayBeginN(size_t N) override;
   void arrayEnd() override;
 
   void value(llvm::StringRef V) override;

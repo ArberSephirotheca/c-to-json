@@ -38,6 +38,10 @@ public:
   virtual void objectBegin() = 0;
   virtual void objectEnd() = 0;
   virtual void arrayBegin() = 0;
+  // Open an array whose element count is known up front. CBOR can then emit
+  // a definite-length header (smaller, lets the decoder pre-allocate);
+  // JSON ignores N. The matching arrayEnd() works for both forms.
+  virtual void arrayBeginN(size_t N) = 0;
   virtual void arrayEnd() = 0;
 
   // Bare values, used inside arrays.
@@ -88,6 +92,18 @@ public:
   void attributeArray(llvm::StringRef Key, Fn DoBody) {
     attributeBegin(Key);
     arrayBegin();
+    DoBody();
+    arrayEnd();
+    attributeEnd();
+  }
+
+  // Like attributeArray but with the element count known up front, so CBOR
+  // can emit a definite-length array. JSON behaviour is identical to
+  // attributeArray.
+  template <typename Fn>
+  void attributeArrayN(llvm::StringRef Key, size_t N, Fn DoBody) {
+    attributeBegin(Key);
+    arrayBeginN(N);
     DoBody();
     arrayEnd();
     attributeEnd();

@@ -115,8 +115,8 @@ def test_const_local_propagation_binding_metadata():
     for name, b in bindings.items():
         assert b["kind"] == "ConstBinding"
         assert b["name"] == name
-        assert b["type"]["qualType"].startswith("const "), (
-            f"{name} should be const-qualified; got {b['type']['qualType']!r}"
+        assert b["type"].startswith("const "), (
+            f"{name} should be const-qualified; got {b['type']!r}"
         )
 
 

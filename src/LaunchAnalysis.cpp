@@ -489,6 +489,125 @@ static bool isSoundConjunct(const Expr *Cond, const FunctionDecl *Host,
   return true;
 }
 
+// True if V is host-local and its value is stable in [FromLoc, ToLoc).
+// Mirrors the per-var checks inside isSoundConjunct's loop body so a
+// synthetic conjunct (e.g. `V >= E0` from a for-init) can reuse the
+// same freshness rules without going through CollectFreeVarsVisitor.
+static bool isSoundVarRef(const VarDecl *V, const FunctionDecl *Host,
+                          SourceLocation FromLoc, SourceLocation ToLoc,
+                          ASTContext &Ctx) {
+  if (!V || !Host || !Host->getBody())
+    return false;
+  if (V->getParentFunctionOrMethod() != Host)
+    return false;
+  Stmt *Body = Host->getBody();
+  const SourceManager &SM = Ctx.getSourceManager();
+
+  AddressTakenVisitor AT(V);
+  AT.TraverseStmt(Body);
+  if (AT.Found)
+    return false;
+
+  MutatedInRangeVisitor MV(V, FromLoc, ToLoc, SM);
+  MV.TraverseStmt(Body);
+  if (MV.Found)
+    return false;
+  return true;
+}
+
+// Try to characterize FS as a monotone single-var loop:
+//   * init declares (or assigns) exactly one VarDecl V to expression E0,
+//   * inc is one of `++V` / `V++` / `--V` / `V--` / `V += C` / `V -= C`
+//     where C is a positive IntegerLiteral.
+// On success, set OutVar=V, OutInitExpr=E0, OutKind=Ge for increasing
+// loops and Le for decreasing loops, and return true.
+static bool
+characterizeMonotoneFor(const ForStmt *FS, const VarDecl *&OutVar,
+                        const Expr *&OutInitExpr,
+                        LaunchRecord::PathConjunct::Kind &OutKind) {
+  const Stmt *InitS = FS->getInit();
+  if (!InitS)
+    return false;
+  const VarDecl *V = nullptr;
+  const Expr *E0 = nullptr;
+  if (const auto *DS = dyn_cast<DeclStmt>(InitS)) {
+    if (!DS->isSingleDecl())
+      return false;
+    const auto *VD = dyn_cast<VarDecl>(DS->getSingleDecl());
+    if (!VD || !VD->hasInit())
+      return false;
+    V = VD;
+    E0 = VD->getInit();
+  } else if (const auto *BO = dyn_cast<BinaryOperator>(InitS)) {
+    if (BO->getOpcode() != BO_Assign)
+      return false;
+    const auto *DRE = dyn_cast<DeclRefExpr>(peel(BO->getLHS()));
+    if (!DRE)
+      return false;
+    const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+    if (!VD)
+      return false;
+    V = VD;
+    E0 = BO->getRHS();
+  } else {
+    return false;
+  }
+
+  const Expr *IncE = FS->getInc();
+  if (!IncE)
+    return false;
+  IncE = IncE->IgnoreParenImpCasts();
+
+  auto refersToOurVar = [V](const Expr *E) {
+    if (!E)
+      return false;
+    E = E->IgnoreParenImpCasts();
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(E))
+      return DRE->getDecl() == V;
+    return false;
+  };
+
+  LaunchRecord::PathConjunct::Kind K;
+  if (const auto *UO = dyn_cast<UnaryOperator>(IncE)) {
+    if (!refersToOurVar(UO->getSubExpr()))
+      return false;
+    switch (UO->getOpcode()) {
+    case UO_PreInc:
+    case UO_PostInc:
+      K = LaunchRecord::PathConjunct::Kind::Ge;
+      break;
+    case UO_PreDec:
+    case UO_PostDec:
+      K = LaunchRecord::PathConjunct::Kind::Le;
+      break;
+    default:
+      return false;
+    }
+  } else if (const auto *CAO = dyn_cast<CompoundAssignOperator>(IncE)) {
+    if (!refersToOurVar(CAO->getLHS()))
+      return false;
+    const auto *IL =
+        dyn_cast<IntegerLiteral>(CAO->getRHS()->IgnoreParenImpCasts());
+    // IntegerLiterals are non-negative in Clang (a leading `-` is a
+    // separate UnaryOperator), so non-zero is equivalent to positive.
+    if (!IL || IL->getValue() == 0)
+      return false;
+    if (CAO->getOpcode() == BO_AddAssign)
+      K = LaunchRecord::PathConjunct::Kind::Ge;
+    else if (CAO->getOpcode() == BO_SubAssign)
+      K = LaunchRecord::PathConjunct::Kind::Le;
+    else
+      return false;
+  } else {
+    return false;
+  }
+
+  OutVar = V;
+  OutInitExpr = E0;
+  OutKind = K;
+  return true;
+}
+
 // Walk parents of Launch up to its host FunctionDecl, collecting one
 // PathConjunct per enclosing if/while/for. else-branches contribute a
 // negated conjunct. do/while and switch contribute nothing. Each
@@ -538,9 +657,27 @@ static void collectPathCondition(
       continue;
     }
     if (const auto *FS = P.get<ForStmt>()) {
-      if (FS->getBody() == Prev && FS->getCond())
-        recordCond(FS->getCond(), /*Negated=*/false,
-                   FS->getBody()->getBeginLoc());
+      if (FS->getBody() == Prev) {
+        SourceLocation BodyBegin = FS->getBody()->getBeginLoc();
+        if (FS->getCond())
+          recordCond(FS->getCond(), /*Negated=*/false, BodyBegin);
+        // Synthetic init-bound: for `for (int v = E0; ...; ++v)` we
+        // know `v >= E0` at the launch site (and `v <= E0` for the
+        // decrementing case). Same freshness rules as Plain conjuncts.
+        const VarDecl *IV = nullptr;
+        const Expr *IE = nullptr;
+        LaunchRecord::PathConjunct::Kind IK =
+            LaunchRecord::PathConjunct::Kind::Plain;
+        if (characterizeMonotoneFor(FS, IV, IE, IK) &&
+            isSoundConjunct(IE, Host, BodyBegin, LaunchLoc, Ctx) &&
+            isSoundVarRef(IV, Host, BodyBegin, LaunchLoc, Ctx)) {
+          LaunchRecord::PathConjunct PC;
+          PC.K = IK;
+          PC.Var = IV;
+          PC.Bound = IE;
+          Out.push_back(PC);
+        }
+      }
       Prev = FS;
       Parents = Ctx.getParents(*FS);
       continue;

@@ -98,9 +98,23 @@ struct LaunchRecord {
   // freshness check land here — entries with potentially-mutated /
   // escaped / non-local free vars, function calls, or side-effect
   // operators are dropped.
+  //
+  // Kind discriminates the conjunct shape:
+  //   * Plain: Cond is the literal source-level Expr (an if/while/for
+  //     condition); Negated may be set for the else-branch case. Var
+  //     and Bound are unused.
+  //   * Ge / Le: synthetic compare conjunct derived from a monotone
+  //     for-loop init. Cond is unused. The emitter writes a fresh
+  //     BinaryOperator (`Var >= Bound` or `Var <= Bound`); Bound is
+  //     the original for-init expression (e.g. the `0` in
+  //     `for (int v = 0; ...; ++v)`).
   struct PathConjunct {
+    enum class Kind { Plain, Ge, Le };
+    Kind K = Kind::Plain;
     const clang::Expr *Cond = nullptr;
     bool Negated = false;
+    const clang::VarDecl *Var = nullptr;
+    const clang::Expr *Bound = nullptr;
   };
   std::vector<PathConjunct> PathCondition;
 

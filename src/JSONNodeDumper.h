@@ -455,6 +455,12 @@ private:
   void emitSyntheticAndChainBody(
       llvm::ArrayRef<cuda_launch::LaunchRecord::PathConjunct> Conjuncts);
   void emitSyntheticUnaryNotBody(const Expr *Sub);
+  // Body emitter for a synthetic compare: writes a BinaryOperator
+  // (opcode ">=" or "<=") with a synthetic DeclRefExpr to Var on the
+  // LHS and the original Bound Expr on the RHS. Used for the init-bound
+  // conjunct derived from a monotone for-loop.
+  void emitSyntheticCompareBody(const clang::VarDecl *Var,
+                                const clang::Expr *Bound, bool IsGe);
   // Emit one PathConjunct as an AddChild — the conjunct's body is the
   // raw cond AST (or a synthetic ! around it when Negated).
   void emitConjunctChild(const cuda_launch::LaunchRecord::PathConjunct &PC);

@@ -2285,6 +2285,11 @@ void JSONDumper::emitSyntheticAndChainBody(
 
 void JSONDumper::emitConjunctChild(
     const cuda_launch::LaunchRecord::PathConjunct &PC) {
+  using Kind = cuda_launch::LaunchRecord::PathConjunct::Kind;
+  if (PC.K == Kind::Ge || PC.K == Kind::Le) {
+    emitSyntheticCompareBody(PC.Var, PC.Bound, PC.K == Kind::Ge);
+    return;
+  }
   if (PC.Negated) {
     emitSyntheticUnaryNotBody(PC.Cond);
     return;
@@ -2298,4 +2303,29 @@ void JSONDumper::emitSyntheticUnaryNotBody(const Expr *Sub) {
   OB.attribute("type", "bool");
   OB.attribute("opcode", "!");
   NodeDumper.AddChild([this, Sub] { emitStmtAsIsInline(Sub); });
+}
+
+void JSONDumper::emitSyntheticCompareBody(const VarDecl *Var,
+                                          const Expr *Bound, bool IsGe) {
+  auto &OB = NodeDumper.OB;
+  OB.attribute("kind", "BinaryOperator");
+  OB.attribute("type", "bool");
+  OB.attribute("opcode", IsGe ? ">=" : "<=");
+  // LHS: synthetic DeclRefExpr to Var. No source range — this node was
+  // not in the original AST. Mirrors the field set Clang's JSONNodeDumper
+  // emits for a real DeclRefExpr, minus the location data.
+  std::string VarName = Var ? Var->getNameAsString() : std::string();
+  std::string VarType =
+      Var ? Var->getType().getAsString() : std::string("int");
+  NodeDumper.AddChild([this, VarName, VarType] {
+    auto &OB = NodeDumper.OB;
+    OB.attribute("kind", "DeclRefExpr");
+    OB.attribute("type", VarType);
+    OB.attributeObject("referencedDecl", [&] {
+      OB.attribute("kind", "VarDecl");
+      OB.attribute("name", VarName);
+      OB.attribute("type", VarType);
+    });
+  });
+  NodeDumper.AddChild([this, Bound] { emitStmtAsIsInline(Bound); });
 }

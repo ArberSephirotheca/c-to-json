@@ -701,24 +701,36 @@ static void collectPathCondition(
 // Const-binding collection
 // ---------------------------------------------------------------------------
 
-// Populate R.ConstBindings: every host-local `const` VarDecl with an
+// Populate R.ConstBindings: every host-local VarDecl with an
 // initialiser that is reachable from the launch's emitted expressions
 // (Grid / Block / Args / PathCondition), transitively through each
-// binding's initialiser. Use sites are not rewritten — this is a
-// separate channel that surfaces `name == init` equalities to downstream
-// consumers without touching identifiers in the original slots.
+// binding's initialiser, and whose value at the launch site is
+// statically guaranteed to equal its initialiser. Use sites are not
+// rewritten — this is a separate channel that surfaces `name == init`
+// equalities to downstream consumers without touching identifiers in
+// the original slots.
 //
 // Filters:
-//   - Decl must be a local var of the host function.
-//   - Decl must be `const`-qualified and initialised.
+//   - Decl must be a local var of the host function with an initialiser.
 //   - Decl's address must not be taken anywhere in the host body (a
-//     pointer cast could in theory mutate it, defeating the const
+//     pointer cast could in principle mutate it, defeating the
 //     guarantee — be conservative).
+//   - `const`-qualified vars: the language rules out reassignment; the
+//     address-taken check above is the only extra safety we need.
+//   - Non-`const` vars: must additionally pass `MutatedInRangeVisitor`
+//     in [V's end loc, R.Loc), i.e. not reassigned, incremented, or
+//     passed by non-const reference between the declaration and the
+//     launch. Calls to opaque functions whose signature we can't see
+//     are conservatively treated as mutating; this is fine for the
+//     non-const path (we just drop the binding) but would be too
+//     aggressive for `const` vars (where passing a const by value
+//     can't mutate the caller's storage), hence the split.
 // Bindings are emitted in source order for deterministic output.
 static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
   if (!R.HostFunction || !R.HostFunction->getBody())
     return;
   Stmt *Body = R.HostFunction->getBody();
+  const SourceManager &SM = Ctx.getSourceManager();
 
   llvm::DenseSet<const VarDecl *> Seen;
   std::deque<const VarDecl *> Queue;
@@ -755,8 +767,6 @@ static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
       continue;
     if (!V->hasInit())
       continue;
-    if (!V->getType().isConstQualified())
-      continue;
     if (V->getParentFunctionOrMethod() != R.HostFunction)
       continue;
 
@@ -765,18 +775,25 @@ static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
     if (AT.Found)
       continue;
 
+    if (!V->getType().isConstQualified()) {
+      // Non-const: also require no reassignment between decl and launch.
+      MutatedInRangeVisitor MV(V, V->getEndLoc(), R.Loc, SM);
+      MV.TraverseStmt(Body);
+      if (MV.Found)
+        continue;
+    }
+
     LaunchRecord::ConstBinding B;
     B.Decl = V;
     B.Init = V->getInit();
     R.ConstBindings.push_back(B);
 
-    // Walk the init for further DeclRefs — chained `const int b = a;
-    // const int a = expr;` should surface bindings for both a and b.
+    // Walk the init for further DeclRefs — chained `int b = a; int a
+    // = expr;` should surface bindings for both a and b.
     enqueueFreeVars(V->getInit());
   }
 
   // Source-order for stable JSON output.
-  const SourceManager &SM = Ctx.getSourceManager();
   std::sort(R.ConstBindings.begin(), R.ConstBindings.end(),
             [&SM](const LaunchRecord::ConstBinding &A,
                   const LaunchRecord::ConstBinding &B) {

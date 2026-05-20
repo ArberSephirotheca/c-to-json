@@ -2001,7 +2001,40 @@ void JSONDumper::emitResolvedExprBody(const Expr *E, ASTContext &Ctx) {
     }
   }
 
-  // (4) Fallback: emit the AST subtree as-is.
+  // (4) `obj.field` where obj is a VarDecl with a CXXConstructExpr
+  // initialiser whose constructor has a member-init-list entry for the
+  // field: substitute with that member init, mapping ctor parameters to
+  // the actual ctor call arguments. Closes the
+  // `Range<N> I(ifirst+2, ilast-1); ... I.start` pattern by resolving
+  // `I.start` to `ifirst+2` and `I.tpb` to the literal `16`. Opt-in via
+  // SerializationOptions::InlineCtorFields — see the option's comment.
+  if (NodeDumper.Opts.InlineCtorFields)
+  if (const auto *ME = dyn_cast<MemberExpr>(E->IgnoreParenImpCasts())) {
+    const CXXConstructorDecl *Ctor = nullptr;
+    const CXXConstructExpr *CCE = nullptr;
+    const Expr *FieldInit = nullptr;
+    if (tryResolveMemberAccessTargets(ME, Ctor, CCE, FieldInit)) {
+      bool Recursive = false;
+      for (const FunctionDecl *Already : InliningStack) {
+        if (Already->getCanonicalDecl() == Ctor->getCanonicalDecl()) {
+          Recursive = true;
+          break;
+        }
+      }
+      if (!Recursive) {
+        llvm::DenseMap<const VarDecl *, const Expr *> Subst;
+        unsigned N = std::min(CCE->getNumArgs(), Ctor->getNumParams());
+        for (unsigned I = 0; I < N; ++I)
+          Subst[Ctor->getParamDecl(I)] = CCE->getArg(I);
+        InliningStack.push_back(Ctor);
+        emitSubstitutedExprBody(FieldInit, Subst, Ctx);
+        InliningStack.pop_back();
+        return;
+      }
+    }
+  }
+
+  // (5) Fallback: emit the AST subtree as-is.
   emitStmtAsIsInline(E);
 }
 
@@ -2108,6 +2141,72 @@ const Expr *JSONDumper::tryInlinePureCall(const CallExpr *CE) {
   return Ret;
 }
 
+bool JSONDumper::tryResolveMemberAccessTargets(
+    const MemberExpr *ME,
+    const CXXConstructorDecl *&OutCtor,
+    const CXXConstructExpr *&OutCCE,
+    const Expr *&OutFieldInit) const {
+  if (!ME)
+    return false;
+  const Expr *Base = ME->getBase();
+  if (!Base)
+    return false;
+  Base = Base->IgnoreParenImpCasts();
+  // The base may be a CXXThisExpr-wrapped arrow access (`p->f`); skip
+  // those — we only handle plain dot access on a named VarDecl.
+  const auto *DRE = dyn_cast<DeclRefExpr>(Base);
+  if (!DRE)
+    return false;
+  const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+  if (!VD || !VD->hasInit())
+    return false;
+  const Expr *Init = VD->getInit();
+  // Peel the usual wrappers before looking for CXXConstructExpr.
+  for (int Steps = 0; Init && Steps < 16; ++Steps) {
+    Init = Init->IgnoreParenImpCasts();
+    if (const auto *EWC = dyn_cast<ExprWithCleanups>(Init)) {
+      Init = EWC->getSubExpr();
+      continue;
+    }
+    if (const auto *MTE = dyn_cast<MaterializeTemporaryExpr>(Init)) {
+      Init = MTE->getSubExpr();
+      continue;
+    }
+    if (const auto *CCE = dyn_cast<CXXConstructExpr>(Init)) {
+      const CXXConstructorDecl *Ctor = CCE->getConstructor();
+      if (!Ctor)
+        return false;
+      // An elidable copy/move ctor wraps the real construction —
+      // unwrap once and keep looking.
+      if ((Ctor->isCopyConstructor() || Ctor->isMoveConstructor()) &&
+          CCE->getNumArgs() == 1) {
+        Init = CCE->getArg(0);
+        continue;
+      }
+      const ValueDecl *MemberDecl = ME->getMemberDecl();
+      const auto *FD = dyn_cast_or_null<FieldDecl>(MemberDecl);
+      if (!FD)
+        return false;
+      for (const CXXCtorInitializer *CI : Ctor->inits()) {
+        if (!CI->isMemberInitializer())
+          continue;
+        if (CI->getMember() != FD)
+          continue;
+        const Expr *FieldInit = CI->getInit();
+        if (!FieldInit)
+          return false;
+        OutCtor = Ctor;
+        OutCCE = CCE;
+        OutFieldInit = FieldInit;
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+  return false;
+}
+
 void JSONDumper::emitSubstitutedExprBody(
     const Expr *E,
     llvm::DenseMap<const VarDecl *, const Expr *> Subst,
@@ -2131,6 +2230,22 @@ void JSONDumper::emitSubstitutedExprBody(
         return;
       }
     }
+  }
+
+  // Const-fold any subtree that evaluates to an integer constant. Lets
+  // a ctor member-init like `tpb(N)`, where N is a non-type template
+  // parameter substituted with the literal 16, flatten to an
+  // IntegerLiteral — and avoids descending into nodes (like
+  // SubstNonTypeTemplateParmExpr) whose JSON shape needs the
+  // ASTNodeTraverser's per-node overrides to round-trip correctly.
+  Expr::EvalResult ER;
+  if (!E->getType()->isPointerType() && E->EvaluateAsInt(ER, Ctx) &&
+      ER.Val.isInt()) {
+    llvm::APSInt I = ER.Val.getInt();
+    int64_t V = I.isSigned() ? I.getSExtValue()
+                             : static_cast<int64_t>(I.getZExtValue());
+    emitSyntheticIntegerLiteralBody(V, "int");
+    return;
   }
 
   // Otherwise emit E's attributes inline and recurse children with the

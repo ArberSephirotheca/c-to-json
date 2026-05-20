@@ -247,8 +247,23 @@ static Dim3Axes resolveDim3(const Expr *E, SourceLocation LaunchLoc,
     }
     if (const auto *DRE = dyn_cast<DeclRefExpr>(E)) {
       const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
-      if (!VD || !VD->isLocalVarDecl())
+      if (!VD)
         return A;
+      // File-scope const dim3 is final after init — `const` prohibits
+      // field writes, so the ctor expression is the whole story. Skip
+      // the field-assignment scan (which only looks inside one function
+      // anyway) and use the init's CXXConstructExpr as authoritative.
+      if (!VD->isLocalVarDecl()) {
+        if (!VD->getType().isConstQualified() || !VD->hasInit())
+          return A;
+        A.VarName = VD->getNameAsString();
+        const Expr *Init = VD->getInit()->IgnoreImplicit();
+        if (const auto *InitCCE = dyn_cast<CXXConstructExpr>(Init)) {
+          setAxesFromCtor(InitCCE, A);
+          A.Resolved = true;
+        }
+        return A;
+      }
       A.VarName = VD->getNameAsString();
       if (VD->hasInit()) {
         const Expr *Init = VD->getInit()->IgnoreImplicit();
@@ -701,30 +716,128 @@ static void collectPathCondition(
 // Const-binding collection
 // ---------------------------------------------------------------------------
 
-// Populate R.ConstBindings: every host-local VarDecl with an
-// initialiser that is reachable from the launch's emitted expressions
-// (Grid / Block / Args / PathCondition), transitively through each
-// binding's initialiser, and whose value at the launch site is
-// statically guaranteed to equal its initialiser. Use sites are not
-// rewritten — this is a separate channel that surfaces `name == init`
-// equalities to downstream consumers without touching identifiers in
-// the original slots.
+// Scan the host body and classify every write that involves V:
+//   - SimpleAssigns: every plain `V = E` BinaryOperator (BO_Assign whose
+//     LHS, after peeling parens/casts, is a DeclRefExpr to V).
+//   - OtherWrite:    set if V appears as the target of a compound assign,
+//                    a ++/--, or as a non-const-reference call argument.
+// Together they support the "assign-as-init" rule for VarDecls without an
+// initialiser: if SimpleAssigns has exactly one entry, OtherWrite is false,
+// and that one assignment dominates the launch (caller's source-order +
+// not-inside-loop check), the var's value at the launch is statically
+// equal to that assignment's RHS.
+class FindDefiningAssignmentVisitor
+    : public RecursiveASTVisitor<FindDefiningAssignmentVisitor> {
+public:
+  explicit FindDefiningAssignmentVisitor(const VarDecl *V) : V(V) {}
+
+  llvm::SmallVector<BinaryOperator *, 4> SimpleAssigns;
+  bool OtherWrite = false;
+
+  bool VisitBinaryOperator(BinaryOperator *BO) {
+    if (BO->getOpcode() == BO_Assign) {
+      if (refersToOurVar(BO->getLHS()))
+        SimpleAssigns.push_back(BO);
+    } else if (BO->isCompoundAssignmentOp()) {
+      if (refersToOurVar(BO->getLHS()))
+        OtherWrite = true;
+    }
+    return true;
+  }
+  bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (UO->isIncrementDecrementOp() && refersToOurVar(UO->getSubExpr()))
+      OtherWrite = true;
+    return true;
+  }
+  bool VisitCallExpr(CallExpr *CE) {
+    const FunctionDecl *FD = CE->getDirectCallee();
+    for (unsigned I = 0, N = CE->getNumArgs(); I < N; ++I) {
+      if (!refersToOurVar(CE->getArg(I)))
+        continue;
+      if (!FD || I >= FD->getNumParams()) {
+        OtherWrite = true;
+        continue;
+      }
+      QualType PT = FD->getParamDecl(I)->getType();
+      if (PT->isReferenceType() &&
+          !PT.getNonReferenceType().isConstQualified())
+        OtherWrite = true;
+    }
+    return true;
+  }
+
+private:
+  bool refersToOurVar(const Expr *E) const {
+    if (!E)
+      return false;
+    E = E->IgnoreParenImpCasts();
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(E))
+      return DRE->getDecl() == V;
+    return false;
+  }
+  const VarDecl *V;
+};
+
+// True if S is inside any loop construct (ForStmt / WhileStmt / DoStmt /
+// CXXForRangeStmt) whose enclosing function is Host. Used to ensure the
+// defining assignment for an assign-as-init binding fires at most once
+// before the launch.
+static bool isInsideLoop(const Stmt *S, const FunctionDecl *Host,
+                         ASTContext &Ctx) {
+  DynTypedNodeList Parents = Ctx.getParents(*S);
+  while (!Parents.empty()) {
+    const DynTypedNode &P = Parents[0];
+    if (P.get<ForStmt>() || P.get<WhileStmt>() || P.get<DoStmt>() ||
+        P.get<CXXForRangeStmt>())
+      return true;
+    if (const auto *FD = P.get<FunctionDecl>())
+      return FD != Host;
+    if (const auto *PS = P.get<Stmt>()) {
+      Parents = Ctx.getParents(*PS);
+      continue;
+    }
+    if (const auto *PD = P.get<Decl>()) {
+      Parents = Ctx.getParents(*PD);
+      continue;
+    }
+    break;
+  }
+  return false;
+}
+
+// Populate R.ConstBindings: every host-local VarDecl reachable from the
+// launch's emitted expressions (Grid / Block / Args / PathCondition),
+// transitively through each binding's initialiser, and whose value at the
+// launch site is statically guaranteed to equal a known expression. Use
+// sites are not rewritten — this is a separate channel that surfaces
+// `name == init` equalities to downstream consumers without touching
+// identifiers in the original slots.
 //
-// Filters:
-//   - Decl must be a local var of the host function with an initialiser.
+// Bindings come from two sources:
+//   1. V has an initialiser. Init expression = V->getInit().
+//   2. V has no initialiser, but exactly one plain assignment `V = E`
+//      appears in the host body, not inside a loop, with no other writes
+//      to V. Init expression = that assignment's RHS. Closes the common
+//      `int BlockDimX; ... BlockDimX = 100;` pattern.
+//
+// Filters (applied to both sources):
+//   - Decl must be a local var of the host function.
 //   - Decl's address must not be taken anywhere in the host body (a
 //     pointer cast could in principle mutate it, defeating the
 //     guarantee — be conservative).
-//   - `const`-qualified vars: the language rules out reassignment; the
-//     address-taken check above is the only extra safety we need.
-//   - Non-`const` vars: must additionally pass `MutatedInRangeVisitor`
-//     in [V's end loc, R.Loc), i.e. not reassigned, incremented, or
-//     passed by non-const reference between the declaration and the
-//     launch. Calls to opaque functions whose signature we can't see
-//     are conservatively treated as mutating; this is fine for the
-//     non-const path (we just drop the binding) but would be too
-//     aggressive for `const` vars (where passing a const by value
-//     can't mutate the caller's storage), hence the split.
+//   - `const`-qualified vars with init: the language rules out
+//     reassignment; the address-taken check above is the only extra
+//     safety we need.
+//   - Non-`const` vars with init: must additionally pass
+//     `MutatedInRangeVisitor` in [V's end loc, R.Loc), i.e. not
+//     reassigned, incremented, or passed by non-const reference between
+//     the declaration and the launch. Calls to opaque functions whose
+//     signature we can't see are conservatively treated as mutating;
+//     this is fine for the non-const path (we just drop the binding)
+//     but would be too aggressive for `const` vars, hence the split.
+//   - Assign-as-init vars: the FindDefiningAssignmentVisitor pass
+//     subsumes the freshness check (it scans the whole body, not just a
+//     range, and rejects any non-simple write).
 // Bindings are emitted in source order for deterministic output.
 static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
   if (!R.HostFunction || !R.HostFunction->getBody())
@@ -763,9 +876,23 @@ static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
     const VarDecl *V = Queue.front();
     Queue.pop_front();
 
-    if (!V->isLocalVarDecl())
+    // File-scope `const` vars with an initialiser are stable for the
+    // entire TU lifetime — emit straight from the init, no mutation
+    // checks needed. (`const` at namespace scope rules out further
+    // writes; address-taken risk only matters if someone casts away
+    // const, which is UB.)
+    if (V->isFileVarDecl() && V->getType().isConstQualified() &&
+        V->hasInit()) {
+      const Expr *InitExpr = V->getInit();
+      LaunchRecord::ConstBinding B;
+      B.Decl = V;
+      B.Init = InitExpr;
+      R.ConstBindings.push_back(B);
+      enqueueFreeVars(InitExpr);
       continue;
-    if (!V->hasInit())
+    }
+
+    if (!V->isLocalVarDecl())
       continue;
     if (V->getParentFunctionOrMethod() != R.HostFunction)
       continue;
@@ -775,22 +902,39 @@ static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
     if (AT.Found)
       continue;
 
-    if (!V->getType().isConstQualified()) {
-      // Non-const: also require no reassignment between decl and launch.
-      MutatedInRangeVisitor MV(V, V->getEndLoc(), R.Loc, SM);
-      MV.TraverseStmt(Body);
-      if (MV.Found)
+    const Expr *InitExpr = nullptr;
+    if (V->hasInit()) {
+      InitExpr = V->getInit();
+      if (!V->getType().isConstQualified()) {
+        MutatedInRangeVisitor MV(V, V->getEndLoc(), R.Loc, SM);
+        MV.TraverseStmt(Body);
+        if (MV.Found)
+          continue;
+      }
+    } else {
+      // Assign-as-init: capture `int V; ... V = E;` when the assignment
+      // is the only write to V in the host body and dominates the
+      // launch by source order outside any loop.
+      FindDefiningAssignmentVisitor FA(V);
+      FA.TraverseStmt(Body);
+      if (FA.OtherWrite || FA.SimpleAssigns.size() != 1)
         continue;
+      BinaryOperator *BO = FA.SimpleAssigns.front();
+      if (!SM.isBeforeInTranslationUnit(BO->getBeginLoc(), R.Loc))
+        continue;
+      if (isInsideLoop(BO, R.HostFunction, Ctx))
+        continue;
+      InitExpr = BO->getRHS();
     }
 
     LaunchRecord::ConstBinding B;
     B.Decl = V;
-    B.Init = V->getInit();
+    B.Init = InitExpr;
     R.ConstBindings.push_back(B);
 
     // Walk the init for further DeclRefs — chained `int b = a; int a
     // = expr;` should surface bindings for both a and b.
-    enqueueFreeVars(V->getInit());
+    enqueueFreeVars(InitExpr);
   }
 
   // Source-order for stable JSON output.

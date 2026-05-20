@@ -86,28 +86,30 @@ def binding_init_slot(binding: dict) -> Slot:
     return slot_of(inner[0] if inner else None)
 
 
-def run_c_to_json(fixture_name: str) -> dict:
+def run_c_to_json(fixture_name: str, *, inline_ctor_fields: bool = False) -> dict:
     """Invoke ``c-to-json`` on ``fixtures/<fixture_name>`` and parse the JSON.
 
     Mirrors the flag set ``cu-to-json`` uses for CUDA sources, pointing at
     the in-tree ``dist-include/`` so the harness doesn't depend on
-    ``make install``.
+    ``make install``. ``inline_ctor_fields=True`` adds the
+    ``-launch-params-inline-ctor-fields`` flag so launch-arg ``obj.field``
+    references resolve through the struct's ctor member-init-list.
     """
     fixture_path = FIXTURES / fixture_name
-    cp = subprocess.run(
-        [
-            str(C_TO_JSON),
-            "-launch-params",
-            str(fixture_path),
-            "--",
-            "-x", "cuda",
-            "-nocudainc",
-            "-nocudalib",
-            "-I", str(DIST_INCLUDE),
-            "-include", str(DIST_INCLUDE / "cuda.h"),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    args = [
+        str(C_TO_JSON),
+        "-launch-params",
+    ]
+    if inline_ctor_fields:
+        args.append("-launch-params-inline-ctor-fields")
+    args += [
+        str(fixture_path),
+        "--",
+        "-x", "cuda",
+        "-nocudainc",
+        "-nocudalib",
+        "-I", str(DIST_INCLUDE),
+        "-include", str(DIST_INCLUDE / "cuda.h"),
+    ]
+    cp = subprocess.run(args, capture_output=True, text=True, check=True)
     return json.loads(cp.stdout)

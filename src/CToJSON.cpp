@@ -49,6 +49,16 @@ static cl::opt<bool> LaunchParams(
     cl::init(false),
     cl::cat(AppCategory));
 
+static cl::opt<bool> InlineCtorFields(
+    "launch-params-inline-ctor-fields",
+    cl::desc("Resolve `obj.field` launch-arg / dim expressions through the "
+             "struct's ctor member-init-list. Improves precision for "
+             "Range-style helpers but can slow downstream SMT tooling on "
+             "kernels where the resolved fields fan out into large "
+             "address expressions."),
+    cl::init(false),
+    cl::cat(AppCategory));
+
 static cl::opt<bool> EmitCbor(
     "cbor",
     cl::desc("Emit CBOR (RFC 8949) instead of JSON. Pipe through "
@@ -79,6 +89,7 @@ public:
       SerializationOptions Opts;
       Opts.PrintId = PrintId.getValue();
       Opts.LaunchParams = LaunchParams.getValue();
+      Opts.InlineCtorFields = InlineCtorFields.getValue();
       JSONDumper P(OB, Context, Opts);
       P.Visit(D);
       OB.flush();

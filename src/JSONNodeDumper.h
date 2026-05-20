@@ -31,14 +31,17 @@
 namespace clang {
 
 struct SerializationOptions {
-  SerializationOptions () : PrintId(false), LaunchParams(false) {}
+  SerializationOptions ()
+      : PrintId(false), LaunchParams(false), InlineCtorFields(false) {}
 
-  SerializationOptions(const SerializationOptions &other):
-      PrintId(other.PrintId), LaunchParams(other.LaunchParams) {}
+  SerializationOptions(const SerializationOptions &other)
+      : PrintId(other.PrintId), LaunchParams(other.LaunchParams),
+        InlineCtorFields(other.InlineCtorFields) {}
   SerializationOptions& operator=(const SerializationOptions &other) {
     if (this != &other) {
       PrintId = other.PrintId;
       LaunchParams = other.LaunchParams;
+      InlineCtorFields = other.InlineCtorFields;
     }
     return *this;
   }
@@ -48,6 +51,15 @@ struct SerializationOptions {
   // launch site (and matching warnings) into TU.inner[]. Off by default
   // because the analysis is CUDA-specific and adds material output.
   bool LaunchParams;
+  // Opt-in: when true, `obj.field` references inside launch-arg / dim
+  // expressions are resolved through the struct's CXXConstructExpr
+  // initialiser and its constructor's member-init-list. Off by default
+  // because the added precision can dramatically slow downstream SMT
+  // tooling (faial-drf) on launches where the struct's fields propagate
+  // into a large kernel address expression — the existing
+  // `const_bindings` entry for the struct itself still surfaces the
+  // raw CXXConstructExpr regardless.
+  bool InlineCtorFields;
 };
 
 // Dumps AST nodes via a pluggable OutputBackend. The class is named for
@@ -473,6 +485,21 @@ private:
   // Returns the helper's return-expression Expr if eligible, nullptr
   // otherwise. Cycle-guarded via InliningStack.
   const Expr *tryInlinePureCall(const clang::CallExpr *CE);
+
+  // For `ME = obj.field`: if `obj` is a DeclRefExpr to a VarDecl whose
+  // initialiser (peeled of paren/cast/EWC/MTE wrappers) is a
+  // CXXConstructExpr, and that constructor has a CXXCtorInitializer for
+  // `field` (a member-init-list entry), populate OutCtor / OutCCE /
+  // OutFieldInit and return true. The caller emits OutFieldInit through
+  // emitSubstitutedExprBody with a Subst built from OutCtor's params and
+  // OutCCE's args. Returns false otherwise — fields initialised in the
+  // constructor body (not the init-list), inherited / base inits, and
+  // non-DeclRefExpr bases all bail out conservatively.
+  bool tryResolveMemberAccessTargets(
+      const clang::MemberExpr *ME,
+      const clang::CXXConstructorDecl *&OutCtor,
+      const clang::CXXConstructExpr *&OutCCE,
+      const clang::Expr *&OutFieldInit) const;
   // Walk Body and emit it inline; DeclRefExpr to any param in Subst is
   // replaced by the substituted Expr (resolved via emitResolvedExprBody).
   // Subst is taken by value: AddChild captures defer past this function's

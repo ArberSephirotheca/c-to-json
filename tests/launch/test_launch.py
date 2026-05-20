@@ -126,3 +126,104 @@ def test_no_const_bindings_slot_absent_when_no_const_locals():
     [lp] = find_launch_params(doc)
 
     assert "const_bindings" not in lp
+
+
+def test_assign_as_init_captures_unique_assignment():
+    """Vars declared without an init and assigned once before the launch
+    appear as ConstBindings whose init is the assignment's RHS."""
+    doc = run_c_to_json("assign_as_init.cu")
+    [lp] = find_launch_params(doc)
+
+    bindings = const_bindings_by_name(lp)
+    assert "BlockDimX" in bindings
+    assert "BlockDimY" in bindings
+
+    bdx = binding_init_slot(bindings["BlockDimX"])
+    assert "100" in bdx.ints
+    bdy = binding_init_slot(bindings["BlockDimY"])
+    assert "1" in bdy.ints
+
+
+def test_assign_as_init_rejects_unsafe_patterns():
+    """Multiple assignments, in-loop assignments, and post-launch
+    assignments must NOT yield a binding — value at the launch isn't
+    statically determined by a single RHS."""
+    doc = run_c_to_json("assign_as_init_reject.cu")
+    launches = find_launch_params(doc)
+    assert len(launches) == 3
+    for lp in launches:
+        bindings = const_bindings_by_name(lp)
+        for nm in ("X", "Y", "Z"):
+            assert nm not in bindings, (
+                f"{nm} should not be captured (unsafe assign-as-init pattern)"
+            )
+
+
+def test_file_scope_const_dim3_resolves_axes_and_bindings():
+    """File-scope `const dim3 grid(128,128,1)` is recognised by
+    resolveDim3 and surfaces literal axes in the grid/block slots.
+    File-scope `const int` reachable from the launch lands in
+    const_bindings."""
+    doc = run_c_to_json("file_scope_const_dim3.cu")
+    [lp] = find_launch_params(doc)
+
+    grid = slot_of(lp["grid"])
+    block = slot_of(lp["block"])
+    assert "128" in grid.ints
+    assert "1" in grid.ints
+    assert grid.refs == set()
+    assert "128" in block.ints
+    assert "1" in block.ints
+    assert block.refs == set()
+
+    bindings = const_bindings_by_name(lp)
+    assert "hs" in bindings
+    assert "2" in binding_init_slot(bindings["hs"]).ints
+
+
+def test_small_struct_ctor_inlining_substitutes_field_access():
+    """With ``-launch-params-inline-ctor-fields`` enabled, launch args of
+    the form `obj.field` resolve through the ctor's member-init-list:
+    `I.start` -> `ifirst + 2`, `I.tpb` -> the template-arg literal 16."""
+    doc = run_c_to_json("ctor_member_init.cu", inline_ctor_fields=True)
+    [lp] = find_launch_params(doc)
+
+    args = lp["args"]
+    # arg0 is I.start, which should now be `ifirst + 2`
+    arg0 = slot_of(args[0])
+    assert "ifirst" in arg0.refs
+    assert "2" in arg0.ints
+    # arg1 is I.end -> ilast - 1
+    arg1 = slot_of(args[1])
+    assert "ilast" in arg1.refs
+    assert "1" in arg1.ints
+    # arg2 is I.tpb -> the non-type template arg 16 (after const-fold)
+    arg2 = slot_of(args[2])
+    assert "16" in arg2.ints
+    # The block dim built from `dim3 tpb(I.tpb, 1, 1)` should also fold
+    # the first axis to 16.
+    block = slot_of(lp["block"])
+    assert "16" in block.ints
+
+
+def test_ctor_inlining_disabled_by_default():
+    """Without the opt-in flag, launch args remain MemberExpr (so
+    downstream tooling that struggles with the resolved form keeps its
+    pre-existing behaviour). The struct itself is still in
+    const_bindings."""
+    doc = run_c_to_json("ctor_member_init.cu")
+    [lp] = find_launch_params(doc)
+
+    args = lp["args"]
+    arg0 = slot_of(args[0])
+    # ifirst should NOT have been substituted in for I.start
+    assert "ifirst" not in arg0.refs
+    assert "I" in arg0.refs
+
+    # The struct binding is unaffected — it surfaces I = Range<16>(...)
+    # regardless of the InlineCtorFields setting.
+    bindings = const_bindings_by_name(lp)
+    assert "I" in bindings
+    init = binding_init_slot(bindings["I"])
+    assert "ifirst" in init.refs
+    assert "ilast" in init.refs

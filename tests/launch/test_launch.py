@@ -159,6 +159,30 @@ def test_assign_as_init_rejects_unsafe_patterns():
             )
 
 
+def test_loop_carried_var_is_not_folded():
+    """A var declared outside a loop and reassigned inside it (on the
+    back-edge) holds its initialiser only on the first iteration, so it
+    must NOT surface as a const_binding. Vars that stay put — never
+    written, or re-declared each iteration inside the loop body — keep
+    their bindings. Regression for report.md (egs-cuda `init`)."""
+    doc = run_c_to_json("loop_carried_reassign.cu")
+    [lp] = find_launch_params(doc)
+
+    bindings = const_bindings_by_name(lp)
+
+    # Loop-carried: reassigned on the back-edge -> dropped.
+    assert "carried" not in bindings
+
+    # Declared outside the loop, never written -> kept, init = flag.
+    assert "stable" in bindings
+    assert "flag" in binding_init_slot(bindings["stable"]).refs
+
+    # Re-declared each iteration inside the loop body -> stable at the
+    # launch, kept, init = true (literal 1).
+    assert "fresh" in bindings
+    assert "1" in binding_init_slot(bindings["fresh"]).ints
+
+
 def test_file_scope_const_dim3_resolves_axes_and_bindings():
     """File-scope `const dim3 grid(128,128,1)` is recognised by
     resolveDim3 and surfaces literal axes in the grid/block slots.

@@ -404,6 +404,11 @@ public:
   MutatedInRangeVisitor(const VarDecl *V, SourceLocation FromLoc,
                         SourceLocation ToLoc, const SourceManager &SM)
       : V(V), FromLoc(FromLoc), ToLoc(ToLoc), SM(SM) {}
+  // Range-less mode: report a write to V anywhere in the traversed
+  // subtree, ignoring source position. Used to scan a whole loop body
+  // where a write after the launch still reaches it via the back-edge.
+  MutatedInRangeVisitor(const VarDecl *V, const SourceManager &SM)
+      : V(V), SM(SM), NoRange(true) {}
   bool Found = false;
 
   bool VisitBinaryOperator(BinaryOperator *BO) {
@@ -445,6 +450,8 @@ public:
 
 private:
   bool inRange(SourceLocation L) const {
+    if (NoRange)
+      return true;
     return !SM.isBeforeInTranslationUnit(L, FromLoc) &&
            SM.isBeforeInTranslationUnit(L, ToLoc);
   }
@@ -459,6 +466,7 @@ private:
   const VarDecl *V;
   SourceLocation FromLoc, ToLoc;
   const SourceManager &SM;
+  bool NoRange = false;
 };
 
 // Decide whether Cond is a sound conjunct at the launch under the
@@ -805,6 +813,80 @@ static bool isInsideLoop(const Stmt *S, const FunctionDecl *Host,
   return false;
 }
 
+// Collect every loop statement in a subtree (for / while / do / range-for).
+class CollectLoopsVisitor : public RecursiveASTVisitor<CollectLoopsVisitor> {
+public:
+  std::vector<const Stmt *> Loops;
+  bool VisitForStmt(ForStmt *S) { return Loops.push_back(S), true; }
+  bool VisitWhileStmt(WhileStmt *S) { return Loops.push_back(S), true; }
+  bool VisitDoStmt(DoStmt *S) { return Loops.push_back(S), true; }
+  bool VisitCXXForRangeStmt(CXXForRangeStmt *S) {
+    return Loops.push_back(S), true;
+  }
+};
+
+// The repeating sub-statement of a loop (its body), or null if L is not a
+// loop. A for-loop's init clause is deliberately excluded: it runs once,
+// not once per iteration.
+static const Stmt *loopBody(const Stmt *L) {
+  if (const auto *FS = dyn_cast<ForStmt>(L))
+    return FS->getBody();
+  if (const auto *WS = dyn_cast<WhileStmt>(L))
+    return WS->getBody();
+  if (const auto *DS = dyn_cast<DoStmt>(L))
+    return DS->getBody();
+  if (const auto *RS = dyn_cast<CXXForRangeStmt>(L))
+    return RS->getBody();
+  return nullptr;
+}
+
+// True if V's initialiser characterises only the launch's *first*
+// iteration because a loop reassigns V across its back-edge. Concretely:
+// some loop L lexically encloses the launch, does NOT re-run V's
+// declaration each iteration (V is declared outside L's repeating body),
+// and writes to V somewhere inside L. On the second and later iterations
+// that write reaches the launch, so V no longer equals its initialiser
+// and the binding would be unsound. Dropping it is sound and defers to
+// the consumer. See report.md (egs-cuda `init`): `bool init = true;`
+// declared before a do/while, reassigned `init = false;` in the loop body
+// after the launch — the write is after the launch in source order (so
+// the [decl, launch) forward scan misses it) but before it on the
+// back-edge.
+static bool reassignedAcrossLoopBackEdge(const VarDecl *V,
+                                         const LaunchRecord &R,
+                                         ASTContext &Ctx) {
+  const FunctionDecl *Host = R.HostFunction;
+  if (!Host || !Host->getBody())
+    return false;
+  Stmt *Body = Host->getBody();
+  const SourceManager &SM = Ctx.getSourceManager();
+
+  CollectLoopsVisitor CL;
+  CL.TraverseStmt(Body);
+
+  const SourceLocation DeclLoc = V->getBeginLoc();
+  for (const Stmt *L : CL.Loops) {
+    // L must lexically enclose the launch site.
+    if (SM.isBeforeInTranslationUnit(R.Loc, L->getBeginLoc()) ||
+        SM.isBeforeInTranslationUnit(L->getEndLoc(), R.Loc))
+      continue;
+    // If V is declared inside L's repeating body, the declaration (and
+    // thus the initialiser) re-runs every iteration, so V is stable at
+    // the launch no matter what later writes do.
+    if (const Stmt *B = loopBody(L))
+      if (!SM.isBeforeInTranslationUnit(DeclLoc, B->getBeginLoc()) &&
+          SM.isBeforeInTranslationUnit(DeclLoc, B->getEndLoc()))
+        continue;
+    // Any write to V anywhere in L reaches the launch on a later
+    // iteration via the back-edge.
+    MutatedInRangeVisitor MV(V, SM);
+    MV.TraverseStmt(const_cast<Stmt *>(L));
+    if (MV.Found)
+      return true;
+  }
+  return false;
+}
+
 // Populate R.ConstBindings: every host-local VarDecl reachable from the
 // launch's emitted expressions (Grid / Block / Args / PathCondition),
 // transitively through each binding's initialiser, and whose value at the
@@ -835,6 +917,9 @@ static bool isInsideLoop(const Stmt *S, const FunctionDecl *Host,
 //     signature we can't see are conservatively treated as mutating;
 //     this is fine for the non-const path (we just drop the binding)
 //     but would be too aggressive for `const` vars, hence the split.
+//     They must also pass `reassignedAcrossLoopBackEdge`: a write that
+//     is textually after the launch but reaches it again via a loop
+//     back-edge would leave the init valid on the first iteration only.
 //   - Assign-as-init vars: the FindDefiningAssignmentVisitor pass
 //     subsumes the freshness check (it scans the whole body, not just a
 //     range, and rejects any non-simple write).
@@ -909,6 +994,14 @@ static void collectConstBindings(LaunchRecord &R, ASTContext &Ctx) {
         MutatedInRangeVisitor MV(V, V->getEndLoc(), R.Loc, SM);
         MV.TraverseStmt(Body);
         if (MV.Found)
+          continue;
+        // The forward scan above only sees writes between the
+        // declaration and the launch in source order. A write that comes
+        // *after* the launch textually but reaches it again via a loop
+        // back-edge (the launch is inside the loop, V declared outside)
+        // makes the initialiser hold on the first iteration only. Drop
+        // the binding in that case — sound, and defers to the consumer.
+        if (reassignedAcrossLoopBackEdge(V, R, Ctx))
           continue;
       }
     } else {

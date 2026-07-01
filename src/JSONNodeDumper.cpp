@@ -14,6 +14,7 @@
 
 #include "clang/Basic/SourceManager.h"
 #include "JSONNodeDumper.h"
+#include "clang/AST/ParentMapContext.h"
 #include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/StringSwitch.h"
@@ -850,6 +851,164 @@ void JSONNodeDumper::VisitUsingShadowDecl(const UsingShadowDecl *USD) {
   writeBareDeclRefAsAttribute("target", USD->getTargetDecl());
 }
 
+// --- Global mutability analysis (feat.md: per-global `mutated` flag) ------
+//
+// A file-scope variable is reported `mutated: false` only when *every*
+// reference to it in the translation unit is a provable pure read of its
+// value; any reference we cannot prove read-only forces `mutated: true`.
+// This is a sound over-approximation: a missed read form only costs
+// precision (the global stays symbolic), while defaulting the unknown case
+// to a write preserves soundness (never a spurious `mutated: false`).
+
+namespace {
+
+// An lvalue argument reaches parameter `ParamIdx` of `FD` without an
+// lvalue-to-rvalue load only when it binds by reference (or is a decayed
+// array / escaping pointer). Classify that binding: reference-to-const
+// cannot write the argument's storage; a non-const reference may; a
+// pointer / array-decay binding lets a writable alias escape. Sound
+// direction: false (may write) whenever we can't prove read-only.
+static bool paramBindingIsReadOnly(const FunctionDecl *FD, unsigned ParamIdx) {
+  if (!FD || ParamIdx >= FD->getNumParams())
+    return false; // unknown callee or variadic tail: conservative
+  QualType PT = FD->getParamDecl(ParamIdx)->getType();
+  if (PT->isReferenceType())
+    return PT.getNonReferenceType().isConstQualified();
+  // Non-reference parameter binding an lvalue that arrived without a value
+  // load (a decayed array or an escaping pointer): stay conservative.
+  return false;
+}
+
+// True iff this reference to a variable is provably a pure read of its
+// value, i.e. it cannot change the variable's storage. Climbs through
+// value-preserving / sub-object parents until it reaches an
+// lvalue-to-rvalue load (a read) or a context that may write or let the
+// address escape. Sound direction: when in doubt, return false.
+bool isPureValueRead(const Expr *Ref, ASTContext &Ctx) {
+  const Expr *Cur = Ref;
+  for (unsigned Steps = 0; Steps < 64; ++Steps) {
+    DynTypedNodeList Parents = Ctx.getParents(*Cur);
+    if (Parents.empty())
+      return false;
+    const Stmt *P = Parents[0].get<Stmt>();
+    if (!P)
+      // Parent is a Decl/Type: e.g. binding to a reference (`int &r = g;`)
+      // or a reference-typed return — the alias may write the storage.
+      return false;
+
+    if (isa<ParenExpr>(P)) {
+      Cur = cast<Expr>(P);
+      continue;
+    }
+    if (const auto *ICE = dyn_cast<ImplicitCastExpr>(P)) {
+      if (ICE->getCastKind() == CK_LValueToRValue)
+        return true; // value load: a pure read
+      // ArrayToPointerDecay / NoOp / DerivedToBase / ...: keep climbing and
+      // let the surrounding context decide (e.g. `arr[i]` reads, `arr[i] =`
+      // writes, `f(arr)` lets a writable pointer escape).
+      Cur = ICE;
+      continue;
+    }
+    if (const auto *ME = dyn_cast<MemberExpr>(P)) {
+      // `obj.field` acts on obj's storage; `ptr->field` acts on the pointee,
+      // not on ptr, so only climb through the non-arrow, object position.
+      if (!ME->isArrow() && ME->getBase() == Cur) {
+        Cur = ME;
+        continue;
+      }
+      return false;
+    }
+    if (const auto *ASE = dyn_cast<ArraySubscriptExpr>(P)) {
+      // Element access on the array (not the index, not pointer indexing)
+      // acts on the array's storage.
+      if (ASE->getBase() == Cur) {
+        Cur = ASE;
+        continue;
+      }
+      return false;
+    }
+    if (isa<UnaryExprOrTypeTraitExpr>(P))
+      // sizeof / alignof leave the operand unevaluated: no access at all.
+      return true;
+
+    // Bound as a call / constructor argument without a value load: read-only
+    // only if the parameter is a reference-to-const (e.g. `std::min(x, g)`).
+    if (const auto *Call = dyn_cast<CallExpr>(P)) {
+      for (unsigned I = 0, N = Call->getNumArgs(); I < N; ++I)
+        if (Call->getArg(I) == Cur) {
+          const FunctionDecl *FD = Call->getDirectCallee();
+          unsigned ParamIdx = I;
+          // For a member operator call, arg 0 is the receiver and the
+          // operands start at param 0; a written receiver stays conservative.
+          if (isa<CXXOperatorCallExpr>(Call))
+            if (const auto *MD = dyn_cast_or_null<CXXMethodDecl>(FD))
+              if (MD->isInstance()) {
+                if (I == 0)
+                  return false;
+                ParamIdx = I - 1;
+              }
+          return paramBindingIsReadOnly(FD, ParamIdx);
+        }
+      return false; // Cur is the callee expression, or unmatched: conservative
+    }
+    if (const auto *Ctor = dyn_cast<CXXConstructExpr>(P)) {
+      for (unsigned I = 0, N = Ctor->getNumArgs(); I < N; ++I)
+        if (Ctor->getArg(I) == Cur)
+          return paramBindingIsReadOnly(Ctor->getConstructor(), I);
+      return false;
+    }
+
+    // Assignment LHS, ++/--, unary &, pass-by-non-const-reference, a
+    // non-const method-call receiver, and anything else we don't model are
+    // not provable pure reads.
+    return false;
+  }
+  return false;
+}
+
+// Records every file-scope variable that has a reference we cannot prove is
+// a pure read. Everything it does not insert is, by construction, only ever
+// read and therefore safe to treat as immutable.
+class GlobalMutationCollector
+    : public RecursiveASTVisitor<GlobalMutationCollector> {
+public:
+  GlobalMutationCollector(ASTContext &Ctx,
+                          llvm::DenseSet<const VarDecl *> &Mutated)
+      : Ctx(Ctx), Mutated(Mutated) {}
+
+  // CUDA host/kernel bodies commonly live in template instantiations; walk
+  // them so a write inside an instantiation is not missed.
+  bool shouldVisitTemplateInstantiations() const { return true; }
+
+  bool VisitDeclRefExpr(DeclRefExpr *DRE) {
+    const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+    if (!VD || !VD->isFileVarDecl())
+      return true;
+    const VarDecl *Canon = VD->getCanonicalDecl();
+    if (Mutated.count(Canon))
+      return true; // already known mutated
+    if (!isPureValueRead(DRE, Ctx))
+      Mutated.insert(Canon);
+    return true;
+  }
+
+private:
+  ASTContext &Ctx;
+  llvm::DenseSet<const VarDecl *> &Mutated;
+};
+
+} // namespace
+
+bool JSONNodeDumper::isGlobalMutated(const VarDecl *VD) {
+  if (!MutatedGlobalsComputed) {
+    MutatedGlobalsComputed = true;
+    ASTContext &Ctx = VD->getASTContext();
+    GlobalMutationCollector C(Ctx, MutatedGlobals);
+    C.TraverseDecl(Ctx.getTranslationUnitDecl());
+  }
+  return MutatedGlobals.count(VD->getCanonicalDecl()) != 0;
+}
+
 void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   VisitNamedDecl(VD);
   writeQualType("type", VD->getType());
@@ -864,6 +1023,31 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   attributeOnlyIfTrue("constexpr", VD->isConstexpr());
   attributeOnlyIfTrue("modulePrivate", VD->isModulePrivate());
   attributeOnlyIfTrue("isParameterPack", VD->isParameterPack());
+
+  // Per-global mutability: emit for every file-scope variable so a consumer
+  // can fold the initialiser of an immutable global (whether or not it is
+  // `const`) and keep a mutable one symbolic. The flag is a sound
+  // over-approximation — when we cannot prove a global is never written, it
+  // is `true`. Precedence (see feat.md and its addendum):
+  //   1. `volatile` may change outside program control -> always `true`.
+  //   2. `const` / `constexpr` are immutable by the language -> `false`.
+  //   3. A declaration with no definition in this TU (`extern`) is owned and
+  //      possibly written by another TU, which a single-TU tool cannot rule
+  //      out -> `true`.
+  //   4. Otherwise consult the whole-TU read/write analysis.
+  if (VD->isFileVarDecl()) {
+    QualType QT = VD->getType();
+    bool Mutated;
+    if (QT.isVolatileQualified())
+      Mutated = true;
+    else if (QT.isConstQualified() || VD->isConstexpr())
+      Mutated = false;
+    else if (VD->hasDefinition() == VarDecl::DeclarationOnly)
+      Mutated = true; // extern: defined (and maybe written) in another TU
+    else
+      Mutated = isGlobalMutated(VD);
+    OB.attribute("mutated", Mutated);
+  }
 }
 
 void JSONNodeDumper::VisitFieldDecl(const FieldDecl *FD) {

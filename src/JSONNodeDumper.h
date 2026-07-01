@@ -22,6 +22,7 @@
 #include "clang/AST/CommentCommandTraits.h"
 #include "clang/AST/CommentVisitor.h"
 #include "clang/AST/ExprCXX.h"
+#include "llvm/ADT/DenseSet.h"
 #include "llvm/Support/JSON.h"
 
 #include "JsonBackend.h"
@@ -84,6 +85,14 @@ private:
   StringRef LastLocFilename;
   unsigned LastLocLine;
   const SerializationOptions Opts;
+
+  // Whole-TU global-mutability analysis, computed lazily on the first
+  // file-scope VarDecl and cached: the set of file-scope variables that
+  // have at least one reference we cannot prove is a pure read (see
+  // feat.md). `isGlobalMutated` triggers the computation and queries it.
+  llvm::DenseSet<const VarDecl *> MutatedGlobals;
+  bool MutatedGlobalsComputed = false;
+  bool isGlobalMutated(const VarDecl *VD);
 
   using InnerAttrVisitor = ConstAttrVisitor<JSONNodeDumper>;
   using InnerCommentVisitor =

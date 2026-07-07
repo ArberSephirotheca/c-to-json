@@ -29,7 +29,17 @@ namespace std {
   template <size_t I, class T> struct tuple_element;
   template <size_t I, class T> using tuple_element_t = typename tuple_element<I, T>::type;
   template <class T> struct tuple_size;
-  template <class T> struct tuple_size<const T> : tuple_size<T> {};
+  // tuple_size<const T> must expose ::value ONLY when tuple_size<T> itself has one.
+  // Otherwise a structured binding over a plain (non-tuple) const struct --
+  //   const auto [a, b] = some_struct;
+  // wrongly selects the tuple protocol and instantiates the undefined primary.
+  // Mirrors libstdc++'s __enable_if_has_tuple_size guard.
+  template <class T, class = void> struct __tuple_size_const {};
+  template <class T>
+  struct __tuple_size_const<T, decltype((void) tuple_size<T>::value)> {
+    static constexpr size_t value = tuple_size<T>::value;
+  };
+  template <class T> struct tuple_size<const T> : __tuple_size_const<T> {};
   template <class... Ts> struct tuple_size<tuple<Ts...>> {
     static constexpr size_t value = sizeof...(Ts);
   };

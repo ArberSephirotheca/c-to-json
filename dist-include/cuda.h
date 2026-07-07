@@ -905,6 +905,8 @@ __device__ unsigned long __shfl_sync(unsigned mask, unsigned long val, int src_l
 __device__ short __shfl_sync(unsigned mask, short val, int src_line, int width=warpSize);
 __device__ unsigned short __shfl_sync(unsigned mask, unsigned short val, int src_line, int width=warpSize);
 extern __device__ void __syncthreads(void);
+extern __device__ __attribute__((noreturn)) void __trap(void);
+__host__ __device__ int __isnanf(float);
 extern __device__ int __syncthreads_count(int predicate);
 extern __device__ int __syncthreads_and(int predicate);
 extern __device__ int __syncthreads_or(int predicate);
@@ -1704,6 +1706,10 @@ cudaFuncAttributeMax
 /* group__CUDART__EXECUTION.html */
 __host__ __device__ cudaError_t cudaFuncGetAttributes ( cudaFuncAttributes* attr, const void* func );
 __host__ cudaError_t cudaFuncSetAttribute ( const void* func, cudaFuncAttribute attr, int value );
+// Templated overload: real CUDA accepts any (function) pointer entry, so a typed
+// __global__ kernel pointer binds without a const void* conversion.
+template <class T>
+__host__ cudaError_t cudaFuncSetAttribute ( T* entry, cudaFuncAttribute attr, int value );
 __host__ cudaError_t cudaFuncSetSharedMemConfig ( const void* func, cudaSharedMemConfig config );
 __device__ void* cudaGetParameterBuffer ( size_t alignment, size_t size );
 __device__ void* cudaGetParameterBufferV2 ( void* func, dim3 gridDimension, dim3 blockDimension, unsigned int sharedMemSize );
@@ -2413,6 +2419,9 @@ __host__ cudaError_t cudaGetTextureObjectTextureDesc_v2 ( cudaTextureDesc_v2* pT
 /* group__CUDART__OCCUPANCY.html */
 __host__ cudaError_t cudaOccupancyAvailableDynamicSMemPerBlock ( size_t* dynamicSmemSize, const void* func, int numBlocks, int blockSize );
 __host__ __device__ cudaError_t cudaOccupancyMaxActiveBlocksPerMultiprocessor ( int* numBlocks, const void* func, int blockSize, size_t dynamicSMemSize );
+// Templated overload: accepts a typed __global__ kernel pointer without a const void* cast.
+template <class T>
+__host__ __device__ cudaError_t cudaOccupancyMaxActiveBlocksPerMultiprocessor ( int* numBlocks, T* func, int blockSize, size_t dynamicSMemSize );
 __host__ cudaError_t cudaOccupancyMaxActiveBlocksPerMultiprocessorWithFlags ( int* numBlocks, const void* func, int blockSize, size_t dynamicSMemSize, unsigned int flags );
 __host__ cudaError_t cudaOccupancyMaxActiveClusters ( int* numClusters, const void* func, const cudaLaunchConfig_t* launchConfig );
 __host__ cudaError_t cudaOccupancyMaxPotentialClusterSize ( int* clusterSize, const void* func, const cudaLaunchConfig_t* launchConfig );

@@ -73,6 +73,23 @@ namespace std {
     return reinterpret_cast<const T1&>(p);
   }
 
+  // Structured-binding (tuple) protocol for std::pair, so
+  //   for (const auto & [a, b] : some_map) ...
+  // resolves. get<I>(pair) uses the same AST-only cast body as get above.
+  template <class A, class B> struct tuple_size<pair<A, B>> {
+    static constexpr size_t value = 2;
+  };
+  template <class A, class B> struct tuple_element<0, pair<A, B>> { using type = A; };
+  template <class A, class B> struct tuple_element<1, pair<A, B>> { using type = B; };
+  template <size_t I, class A, class B>
+  constexpr __host__ __device__ tuple_element_t<I, pair<A, B>>& get(pair<A, B>& p) noexcept {
+    return reinterpret_cast<tuple_element_t<I, pair<A, B>>&>(p);
+  }
+  template <size_t I, class A, class B>
+  constexpr __host__ __device__ const tuple_element_t<I, pair<A, B>>& get(const pair<A, B>& p) noexcept {
+    return reinterpret_cast<const tuple_element_t<I, pair<A, B>>&>(p);
+  }
+
   template <class T> constexpr __host__ __device__ T&& move(T& a) noexcept {
     return static_cast<T&&>(a);
   }

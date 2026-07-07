@@ -6,6 +6,8 @@ namespace std {
     unique_ptr(decltype(nullptr));
     explicit unique_ptr(T*);
     unique_ptr(unique_ptr&&);
+    unique_ptr& operator=(unique_ptr&&) noexcept;
+    unique_ptr& operator=(decltype(nullptr)) noexcept;
     T* get() const noexcept;
     T& operator*() const;
     T* operator->() const noexcept;
@@ -21,6 +23,8 @@ namespace std {
     unique_ptr(decltype(nullptr));
     explicit unique_ptr(T*);
     unique_ptr(unique_ptr&&);
+    unique_ptr& operator=(unique_ptr&&) noexcept;
+    unique_ptr& operator=(decltype(nullptr)) noexcept;
     T* get() const noexcept;
     T& operator[](size_t) const;
     void reset(T* = nullptr);

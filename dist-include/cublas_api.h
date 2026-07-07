@@ -88,6 +88,18 @@ typedef struct cublasContext* cublasHandle_t;
 
 cublasStatus_t cublasCreate_v2(cublasHandle_t* handle);
 cublasStatus_t cublasDestroy_v2(cublasHandle_t handle);
+cublasStatus_t cublasSetMathMode(cublasHandle_t handle, cublasMath_t mode);
+cublasStatus_t cublasSgemmStridedBatched(cublasHandle_t handle, cublasOperation_t transa,
+    cublasOperation_t transb, int m, int n, int k, const float* alpha,
+    const float* A, int lda, long long strideA, const float* B, int ldb, long long strideB,
+    const float* beta, float* C, int ldc, long long strideC, int batchCount);
+cublasStatus_t cublasStrsmBatched(cublasHandle_t handle, cublasSideMode_t side,
+    cublasFillMode_t uplo, cublasOperation_t trans, cublasDiagType_t diag, int m, int n,
+    const float* alpha, const float* const A[], int lda, float* const B[], int ldb, int batchCount);
+cublasStatus_t cublasSgemmBatched(cublasHandle_t handle, cublasOperation_t transa,
+    cublasOperation_t transb, int m, int n, int k, const float* alpha,
+    const float* const Aarray[], int lda, const float* const Barray[], int ldb,
+    const float* beta, float* const Carray[], int ldc, int batchCount);
 cublasStatus_t cublasSetMatrix(int rows, int cols, int elemSize,
                                const void* A, int lda, void* B, int ldb);
 cublasStatus_t cublasGetMatrix(int rows, int cols, int elemSize,

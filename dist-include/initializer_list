@@ -12,9 +12,11 @@ public:
     using const_reference = const T&;
     using size_type       = size_t;
     constexpr initializer_list() noexcept;
-    constexpr size_type size() const noexcept;
-    constexpr const T* begin() const noexcept;
-    constexpr const T* end() const noexcept;
+    // Bodies (not bare decls) so -Wundefined-inline stays quiet under the
+    // frontend's -Werror; consumed only by the c-to-json AST walker.
+    constexpr size_type size() const noexcept { return (size_type)(__end_ - __begin_); }
+    constexpr const T* begin() const noexcept { return __begin_; }
+    constexpr const T* end() const noexcept { return __end_; }
 };
 
 } // namespace std

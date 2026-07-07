@@ -17,6 +17,8 @@ struct __nv_bfloat162_t {
   __nv_bfloat16 y;
 };
 typedef struct __nv_bfloat162_t __nv_bfloat162;
+typedef __nv_bfloat16  nv_bfloat16;
+typedef __nv_bfloat162 nv_bfloat162;
 
 __host__ __device__ float __bfloat162float(__nv_bfloat16 a);
 __host__ __device__ __nv_bfloat16 __float2bfloat16(float a);

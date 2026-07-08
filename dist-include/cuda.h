@@ -1498,6 +1498,13 @@ int  z;
 
 typedef struct cudaStream *cudaStream_t;
 
+#define cudaStreamLegacy       ((cudaStream_t) 0x1)
+#define cudaStreamPerThread    ((cudaStream_t) 0x2)
+#define cudaDeviceScheduleAuto         0x00
+#define cudaDeviceScheduleSpin         0x01
+#define cudaDeviceScheduleYield        0x02
+#define cudaDeviceScheduleBlockingSync 0x04
+
 struct cudaLaunchParams {
 void * args;
 dim3  blockDim;

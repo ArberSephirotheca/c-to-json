@@ -1,0 +1,75 @@
+#pragma once
+// Shadow <mutex>: minimal locking API used by ggml-cuda.cu (mutex, lock_guard,
+// unique_lock, once_flag/call_once) plus the common siblings. No chrono/system_error.
+
+namespace std {
+  struct defer_lock_t {};
+  struct try_to_lock_t {};
+  struct adopt_lock_t {};
+  constexpr defer_lock_t  defer_lock{};
+  constexpr try_to_lock_t try_to_lock{};
+  constexpr adopt_lock_t  adopt_lock{};
+
+  class mutex {
+  public:
+    mutex();
+    ~mutex();
+    mutex(const mutex&) = delete;
+    void lock();
+    bool try_lock();
+    void unlock();
+  };
+  class recursive_mutex {
+  public:
+    recursive_mutex();
+    ~recursive_mutex();
+    recursive_mutex(const recursive_mutex&) = delete;
+    void lock();
+    bool try_lock();
+    void unlock();
+  };
+
+  template <class Mutex> class lock_guard {
+  public:
+    explicit lock_guard(Mutex& m);
+    lock_guard(Mutex& m, adopt_lock_t);
+    ~lock_guard();
+    lock_guard(const lock_guard&) = delete;
+  };
+
+  template <class Mutex> class unique_lock {
+  public:
+    unique_lock();
+    explicit unique_lock(Mutex& m);
+    unique_lock(Mutex& m, defer_lock_t);
+    unique_lock(Mutex& m, try_to_lock_t);
+    unique_lock(Mutex& m, adopt_lock_t);
+    ~unique_lock();
+    unique_lock(unique_lock&&);
+    unique_lock& operator=(unique_lock&&);
+    void lock();
+    bool try_lock();
+    void unlock();
+    Mutex* release() noexcept;
+    Mutex* mutex() const noexcept;
+    bool owns_lock() const noexcept;
+    explicit operator bool() const noexcept;
+  };
+
+  template <class... Mutexes> class scoped_lock {
+  public:
+    explicit scoped_lock(Mutexes&... m);
+    ~scoped_lock();
+    scoped_lock(const scoped_lock&) = delete;
+  };
+
+  struct once_flag {
+    once_flag();
+    once_flag(const once_flag&) = delete;
+  };
+  template <class Callable, class... Args>
+  void call_once(once_flag& flag, Callable&& f, Args&&... args);
+
+  template <class L0, class L1> void lock(L0&, L1&);
+  template <class L0, class L1> int try_lock(L0&, L1&);
+}

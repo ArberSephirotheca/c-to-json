@@ -1,0 +1,33 @@
+#pragma once
+// Shadow <condition_variable>. gcc's real header #includes <bits/chrono.h> directly,
+// which bypasses the shadow <chrono> and cascades (redefining duration/ratio against
+// gcc-internal __and_/__void_t machinery). This stub intercepts the include with the
+// minimal API; it deliberately pulls in no chrono internals.
+#include <mutex>
+
+namespace std {
+  enum class cv_status { no_timeout, timeout };
+
+  class condition_variable {
+  public:
+    condition_variable();
+    ~condition_variable();
+    condition_variable(const condition_variable&) = delete;
+    void notify_one() noexcept;
+    void notify_all() noexcept;
+    void wait(unique_lock<mutex>& lock);
+    // Bodies (inline) so a wait(lock, local-lambda) instantiation is defined in-TU;
+    // a declared-only template member with a no-linkage lambda arg is a hard error.
+    template <class Predicate> void wait(unique_lock<mutex>& lock, Predicate pred) { (void) pred; }
+  };
+
+  class condition_variable_any {
+  public:
+    condition_variable_any();
+    ~condition_variable_any();
+    void notify_one() noexcept;
+    void notify_all() noexcept;
+    template <class Lock> void wait(Lock& lock) { (void) lock; }
+    template <class Lock, class Predicate> void wait(Lock& lock, Predicate pred) { (void) lock; (void) pred; }
+  };
+}

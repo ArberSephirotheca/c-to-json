@@ -9,16 +9,16 @@ template <class T>
 struct atomic {
     atomic();
     atomic(T);
-    T load() const;
-    void store(T);
-    T exchange(T);
-    bool compare_exchange_strong(T&, T);
-    bool compare_exchange_weak(T&, T);
-    T fetch_add(T);
-    T fetch_sub(T);
-    T fetch_and(T);
-    T fetch_or(T);
-    T fetch_xor(T);
+    T load(int = 0) const;                       // trailing int = std::memory_order (converts)
+    void store(T, int = 0);
+    T exchange(T, int = 0);
+    bool compare_exchange_strong(T&, T, int = 0);
+    bool compare_exchange_weak(T&, T, int = 0);
+    T fetch_add(T, int = 0);
+    T fetch_sub(T, int = 0);
+    T fetch_and(T, int = 0);
+    T fetch_or(T, int = 0);
+    T fetch_xor(T, int = 0);
     T operator+=(T);
     T operator-=(T);
     T operator++();

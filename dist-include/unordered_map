@@ -19,6 +19,11 @@ namespace std {
     const_iterator begin() const;
     const_iterator end() const;
     pair<iterator, bool> insert(const value_type&);
+    template <class... Args> pair<iterator, bool> emplace(Args&&...);
+    template <class... Args> iterator emplace_hint(const_iterator, Args&&...);
+    void reserve(size_t);
+    V& at(const K&);
+    const V& at(const K&) const;
     size_t erase(const K&);
   };
 }

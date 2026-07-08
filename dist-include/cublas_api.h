@@ -145,8 +145,9 @@ cublasStatus_t cublasSgemmEx(cublasHandle_t, cublasOperation_t, cublasOperation_
                              int, int, int, const float*, const void*, int, int,
                              const void*, int, int, const float*,
                              void*, int, int);
-cublasStatus_t cublasGemmEx(cublasHandle_t, cublasOperation_t, cublasOperation_t,
-                            int, int, int, const void*, const void*, int, int,
-                            const void*, int, int, const void*,
-                            void*, int, int, cublasComputeType_t, cublasGemmAlgo_t);
+// Variadic stubs: the Ex/BatchedEx gemms have many overloads/arg forms across cuBLAS
+// versions; faial does not analyze these host calls, so accept any argument list.
+cublasStatus_t cublasGemmEx(cublasHandle_t, ...);
+cublasStatus_t cublasGemmBatchedEx(cublasHandle_t, ...);
+cublasStatus_t cublasGemmStridedBatchedEx(cublasHandle_t, ...);
 

@@ -12,6 +12,7 @@
 
 #include "clang/AST/ASTContext.h"
 #include "clang/AST/Decl.h"
+#include "clang/AST/DeclCXX.h"
 #include "clang/AST/DeclTemplate.h"
 #include "clang/AST/Expr.h"
 #include "clang/AST/ExprCXX.h"
@@ -1062,6 +1063,366 @@ static const FunctionDecl *resolveLaunchKernelTarget(const Expr *E) {
 }
 
 // ---------------------------------------------------------------------------
+// Launch-wrapper resolution
+//
+// Recovers launches routed through a helper whose only `<<<...>>>` calls a
+// function-pointer *parameter* and reads its grid/block from a by-reference
+// struct parameter, e.g. llama.cpp's `ggml_cuda_kernel_launch`. The launch
+// is unresolvable at the chevron (callee is a parameter value), but the
+// callee identity and the grid/block geometry are present one frame up, at
+// each call site. We resolve the wrapper across that one frame and emit a
+// normal LaunchRecord as if the launch sat at the call site.
+// ---------------------------------------------------------------------------
+
+// Collect every triple-bracket launch in a subtree.
+class FindKernelCallsVisitor
+    : public RecursiveASTVisitor<FindKernelCallsVisitor> {
+public:
+  llvm::SmallVector<const CUDAKernelCallExpr *, 2> Calls;
+  bool VisitCUDAKernelCallExpr(CUDAKernelCallExpr *K) {
+    Calls.push_back(K);
+    return true;
+  }
+};
+
+// A helper function recognised as a launch wrapper, plus the bindings the
+// call site must supply: which parameter is the kernel, which is the config
+// struct, and the struct fields the chevron reads for grid/block/shmem/stream.
+struct WrapperInfo {
+  const CUDAKernelCallExpr *KCE = nullptr;
+  unsigned KernelParamIdx = 0;
+  unsigned StructParamIdx = 0;
+  const FieldDecl *GridField = nullptr;
+  const FieldDecl *BlockField = nullptr;
+  const FieldDecl *ShmemField = nullptr;
+  const FieldDecl *StreamField = nullptr;
+};
+
+// Index of parameter P within FD, or false if P isn't one of FD's params.
+static bool paramIndexOf(const FunctionDecl *FD, const ParmVarDecl *P,
+                         unsigned &Idx) {
+  for (unsigned I = 0, N = FD->getNumParams(); I < N; ++I)
+    if (FD->getParamDecl(I) == P) {
+      Idx = I;
+      return true;
+    }
+  return false;
+}
+
+// If E (after peeling parens/implicit casts) is a DeclRefExpr to a
+// ParmVarDecl, return it; else null.
+static const ParmVarDecl *asParmRef(const Expr *E) {
+  E = peel(E);
+  if (!E)
+    return nullptr;
+  if (const auto *DRE = dyn_cast<DeclRefExpr>(E))
+    return dyn_cast<ParmVarDecl>(DRE->getDecl());
+  return nullptr;
+}
+
+// If E resolves to `param.field` where `param` is one of W's parameters,
+// return the field and record the parameter; else null. Peels the usual
+// dim3 copy-wrapper layers so a materialised `dim3(param.block_nums)` copy
+// still exposes the underlying member access.
+static const FieldDecl *memberOnParamOf(const Expr *E, const FunctionDecl *W,
+                                        const ParmVarDecl *&OutParm) {
+  for (int Steps = 0; E && Steps < 16; ++Steps) {
+    E = E->IgnoreParenImpCasts();
+    if (const auto *EWC = dyn_cast<ExprWithCleanups>(E)) {
+      E = EWC->getSubExpr();
+      continue;
+    }
+    if (const auto *MTE = dyn_cast<MaterializeTemporaryExpr>(E)) {
+      E = MTE->getSubExpr();
+      continue;
+    }
+    if (const auto *ECE = dyn_cast<ExplicitCastExpr>(E)) {
+      E = ECE->getSubExpr();
+      continue;
+    }
+    if (const auto *CCE = dyn_cast<CXXConstructExpr>(E)) {
+      const CXXConstructorDecl *C = CCE->getConstructor();
+      if (C && (C->isCopyConstructor() || C->isMoveConstructor()) &&
+          CCE->getNumArgs() == 1) {
+        E = CCE->getArg(0);
+        continue;
+      }
+      return nullptr;
+    }
+    break;
+  }
+  const auto *ME = dyn_cast_or_null<MemberExpr>(E);
+  if (!ME)
+    return nullptr;
+  const ParmVarDecl *P = asParmRef(ME->getBase());
+  if (!P || P->getDeclContext() != W)
+    return nullptr;
+  const auto *FD = dyn_cast<FieldDecl>(ME->getMemberDecl());
+  if (!FD)
+    return nullptr;
+  OutParm = P;
+  return FD;
+}
+
+// Recognise W as a launch wrapper: a function-template instantiation whose
+// body holds exactly one `<<<...>>>`, whose callee is a function-pointer
+// parameter, and whose grid/block config args are member reads on a single
+// by-reference struct parameter. On success fill Out and return true.
+static bool matchLaunchWrapper(const FunctionDecl *W, WrapperInfo &Out) {
+  if (!W || !W->getPrimaryTemplate())
+    return false;
+  const Stmt *Body = W->getBody();
+  if (!Body)
+    return false;
+
+  FindKernelCallsVisitor FK;
+  FK.TraverseStmt(const_cast<Stmt *>(Body));
+  if (FK.Calls.size() != 1)
+    return false;
+  const CUDAKernelCallExpr *K = FK.Calls.front();
+
+  // Callee must be a function-pointer parameter of W.
+  const ParmVarDecl *KernelP = asParmRef(K->getCallee());
+  if (!KernelP || KernelP->getDeclContext() != W)
+    return false;
+  unsigned KIdx;
+  if (!paramIndexOf(W, KernelP, KIdx))
+    return false;
+
+  const CallExpr *Cfg = K->getConfig();
+  if (!Cfg || Cfg->getNumArgs() < 2)
+    return false;
+
+  const ParmVarDecl *GP = nullptr, *BP = nullptr;
+  const FieldDecl *GF = memberOnParamOf(Cfg->getArg(0), W, GP);
+  const FieldDecl *BF = memberOnParamOf(Cfg->getArg(1), W, BP);
+  if (!GF || !BF || GP != BP)
+    return false;
+  unsigned SIdx;
+  if (!paramIndexOf(W, GP, SIdx) || SIdx == KIdx)
+    return false;
+
+  Out.KCE = K;
+  Out.KernelParamIdx = KIdx;
+  Out.StructParamIdx = SIdx;
+  Out.GridField = GF;
+  Out.BlockField = BF;
+  const ParmVarDecl *SP = nullptr;
+  if (Cfg->getNumArgs() > 2)
+    if (const FieldDecl *F = memberOnParamOf(Cfg->getArg(2), W, SP))
+      if (SP == GP)
+        Out.ShmemField = F;
+  if (Cfg->getNumArgs() > 3)
+    if (const FieldDecl *F = memberOnParamOf(Cfg->getArg(3), W, SP))
+      if (SP == GP)
+        Out.StreamField = F;
+  return true;
+}
+
+// True if the struct local V may be mutated in [FromLoc, ToLoc) through one
+// of its members or a non-const method: `V.f = ...`, `V.f OP= ...`,
+// `++V.f`, `V = other` / `V OP= ...` (operator call), or `V.method()` on a
+// non-const method. Complements AddressTakenVisitor (pointer escape) and
+// MutatedInRangeVisitor (whole-var writes / by-non-const-ref passing); the
+// three together bound every reachable mutation of a non-const struct local,
+// so following its initialiser to recover the launch geometry stays sound.
+class StructMemberMutatedVisitor
+    : public RecursiveASTVisitor<StructMemberMutatedVisitor> {
+public:
+  StructMemberMutatedVisitor(const VarDecl *V, SourceLocation FromLoc,
+                             SourceLocation ToLoc, const SourceManager &SM)
+      : V(V), FromLoc(FromLoc), ToLoc(ToLoc), SM(SM) {}
+  bool Found = false;
+
+  bool VisitBinaryOperator(BinaryOperator *BO) {
+    if (!BO->isAssignmentOp() && !BO->isCompoundAssignmentOp())
+      return true;
+    if (inRange(BO->getBeginLoc()) && baseIsOurVar(BO->getLHS()))
+      return Found = true, false;
+    return true;
+  }
+  bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (!UO->isIncrementDecrementOp())
+      return true;
+    if (inRange(UO->getBeginLoc()) && baseIsOurVar(UO->getSubExpr()))
+      return Found = true, false;
+    return true;
+  }
+  bool VisitCXXOperatorCallExpr(CXXOperatorCallExpr *OCE) {
+    if (!inRange(OCE->getBeginLoc()) || OCE->getNumArgs() == 0)
+      return true;
+    // The object/first operand is arg 0 (possibly `V.field`, whose write
+    // still mutates V). It's mutated iff the operator is a non-const member
+    // (operator= / operator+= / ... are all non-const) or a non-member
+    // operator taking that operand by non-const reference.
+    if (!baseIsOurVar(OCE->getArg(0)))
+      return true;
+    const FunctionDecl *FD = OCE->getDirectCallee();
+    if (const auto *MD = dyn_cast_or_null<CXXMethodDecl>(FD))
+      return MD->isConst() ? true : (Found = true, false);
+    if (FD && FD->getNumParams() >= 1) {
+      QualType PT = FD->getParamDecl(0)->getType();
+      if (PT->isReferenceType() && !PT.getNonReferenceType().isConstQualified())
+        return Found = true, false;
+      return true;
+    }
+    return Found = true, false; // unknown callee: be conservative
+  }
+  bool VisitCXXMemberCallExpr(CXXMemberCallExpr *MCE) {
+    if (!inRange(MCE->getBeginLoc()))
+      return true;
+    if (!baseIsOurVar(MCE->getImplicitObjectArgument()))
+      return true;
+    const CXXMethodDecl *MD = MCE->getMethodDecl();
+    if (!MD || !MD->isConst())
+      return Found = true, false;
+    return true;
+  }
+
+private:
+  bool inRange(SourceLocation L) const {
+    return !SM.isBeforeInTranslationUnit(L, FromLoc) &&
+           SM.isBeforeInTranslationUnit(L, ToLoc);
+  }
+  // Peel `V.a.b` member chains (and a bare `V`) to the base, then compare
+  // to V.
+  bool baseIsOurVar(const Expr *E) const {
+    if (!E)
+      return false;
+    E = E->IgnoreParenImpCasts();
+    while (const auto *ME = dyn_cast<MemberExpr>(E))
+      E = ME->getBase()->IgnoreParenImpCasts();
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(E))
+      return DRE->getDecl() == V;
+    return false;
+  }
+  const VarDecl *V;
+  SourceLocation FromLoc, ToLoc;
+  const SourceManager &SM;
+};
+
+// Resolve a call-site struct-value expression to the CXXConstructExpr that
+// built it: peel wrappers, and follow a local var back to its initialiser.
+// Following a local's initialiser is sound only if the value can't have
+// changed before the launch call. `const` guarantees that outright; for a
+// non-const local we require it to be host-local, never address-taken, and
+// unwritten between its declaration and the call — the same freshness rules
+// collectConstBindings applies (llama.cpp's fattn path uses a non-const
+// `launch_params` built immediately before the call).
+static const CXXConstructExpr *
+resolveCallSiteStructCtor(const Expr *E, const FunctionDecl *Host,
+                          SourceLocation LaunchLoc, ASTContext &Ctx) {
+  for (int Steps = 0; E && Steps < 32; ++Steps) {
+    E = E->IgnoreParenImpCasts();
+    if (const auto *EWC = dyn_cast<ExprWithCleanups>(E)) {
+      E = EWC->getSubExpr();
+      continue;
+    }
+    if (const auto *MTE = dyn_cast<MaterializeTemporaryExpr>(E)) {
+      E = MTE->getSubExpr();
+      continue;
+    }
+    if (const auto *ECE = dyn_cast<ExplicitCastExpr>(E)) {
+      E = ECE->getSubExpr();
+      continue;
+    }
+    if (const auto *CCE = dyn_cast<CXXConstructExpr>(E)) {
+      const CXXConstructorDecl *Ctor = CCE->getConstructor();
+      if (Ctor && (Ctor->isCopyConstructor() || Ctor->isMoveConstructor()) &&
+          CCE->getNumArgs() == 1) {
+        E = CCE->getArg(0);
+        continue;
+      }
+      return CCE;
+    }
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(E)) {
+      const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+      if (!VD || !VD->isLocalVarDecl() || !VD->hasInit())
+        return nullptr;
+      if (!VD->getType().isConstQualified()) {
+        if (!Host || !Host->getBody() ||
+            VD->getParentFunctionOrMethod() != Host)
+          return nullptr;
+        Stmt *Body = Host->getBody();
+        AddressTakenVisitor AT(VD);
+        AT.TraverseStmt(Body);
+        if (AT.Found)
+          return nullptr;
+        const SourceManager &SM = Ctx.getSourceManager();
+        MutatedInRangeVisitor MV(VD, VD->getEndLoc(), LaunchLoc, SM);
+        MV.TraverseStmt(Body);
+        if (MV.Found)
+          return nullptr;
+        StructMemberMutatedVisitor SM2(VD, VD->getEndLoc(), LaunchLoc, SM);
+        SM2.TraverseStmt(Body);
+        if (SM2.Found)
+          return nullptr;
+      }
+      E = VD->getInit();
+      continue;
+    }
+    return nullptr;
+  }
+  return nullptr;
+}
+
+// For a struct built by CCE, resolve `.<F>` to the concrete call-site
+// expression by following the constructor's member-init-list, but only when
+// the member-init is a pure pass-through of a constructor parameter
+// (`member(param)`, possibly with a cast/copy). Returns the corresponding
+// ctor call argument, or null for a computed member-init we can't thread.
+static const Expr *resolveFieldToCtorArg(const CXXConstructExpr *CCE,
+                                         const FieldDecl *F) {
+  if (!CCE || !F)
+    return nullptr;
+  const CXXConstructorDecl *Ctor = CCE->getConstructor();
+  if (!Ctor)
+    return nullptr;
+  for (const CXXCtorInitializer *CI : Ctor->inits()) {
+    if (!CI->isMemberInitializer() || CI->getMember() != F)
+      continue;
+    const Expr *Init = CI->getInit();
+    for (int Steps = 0; Init && Steps < 16; ++Steps) {
+      Init = Init->IgnoreParenImpCasts();
+      if (const auto *EWC = dyn_cast<ExprWithCleanups>(Init)) {
+        Init = EWC->getSubExpr();
+        continue;
+      }
+      if (const auto *MTE = dyn_cast<MaterializeTemporaryExpr>(Init)) {
+        Init = MTE->getSubExpr();
+        continue;
+      }
+      if (const auto *ECE = dyn_cast<ExplicitCastExpr>(Init)) {
+        Init = ECE->getSubExpr();
+        continue;
+      }
+      if (const auto *C2 = dyn_cast<CXXConstructExpr>(Init)) {
+        const CXXConstructorDecl *CC = C2->getConstructor();
+        if (CC && (CC->isCopyConstructor() || CC->isMoveConstructor()) &&
+            C2->getNumArgs() == 1) {
+          Init = C2->getArg(0);
+          continue;
+        }
+        break;
+      }
+      break;
+    }
+    const auto *DRE = dyn_cast_or_null<DeclRefExpr>(
+        Init ? Init->IgnoreParenImpCasts() : nullptr);
+    if (!DRE)
+      return nullptr;
+    const auto *PV = dyn_cast<ParmVarDecl>(DRE->getDecl());
+    if (!PV || PV->getDeclContext() != Ctor)
+      return nullptr;
+    unsigned Idx;
+    if (!paramIndexOf(Ctor, PV, Idx) || Idx >= CCE->getNumArgs())
+      return nullptr;
+    return CCE->getArg(Idx);
+  }
+  return nullptr;
+}
+
+// ---------------------------------------------------------------------------
 // Visitor
 // ---------------------------------------------------------------------------
 
@@ -1082,10 +1443,20 @@ public:
     const FunctionDecl *Kernel = KCE->getDirectCallee();
 
     if (!Kernel) {
+      // A `<<<...>>>` whose callee is a function-pointer parameter is the
+      // body of a launch wrapper; its launches are recovered at the
+      // wrapper's call sites (handleLaunchWrapperCall). Suppress the
+      // redundant warning here, but only for a recognised wrapper — a
+      // genuine function-pointer launch we can't thread still warns.
+      const FunctionDecl *Host = findHostFunction(KCE, Ctx);
+      WrapperInfo WI;
+      if (Host && matchLaunchWrapper(Host, WI) && WI.KCE == KCE)
+        return true;
+
       LaunchWarning W;
       W.Reason = LaunchWarning::Kind::UnresolvedKernelCallee;
       W.Loc = KCE->getBeginLoc();
-      W.HostFunction = findHostFunction(KCE, Ctx);
+      W.HostFunction = Host;
       Warnings.push_back(std::move(W));
       return true;
     }
@@ -1130,6 +1501,17 @@ public:
     const FunctionDecl *Callee = CE->getDirectCallee();
     if (!Callee)
       return true;
+
+    // Launch-wrapper indirection: a call to a helper whose single
+    // `<<<...>>>` routes through a function-pointer parameter, reading its
+    // geometry from a by-reference struct parameter. Recover the launch at
+    // this call site.
+    WrapperInfo WI;
+    if (matchLaunchWrapper(Callee, WI)) {
+      handleLaunchWrapperCall(CE, WI);
+      return true;
+    }
+
     StringRef Name = Callee->getName();
     if (Name != "cudaLaunchKernel" && Name != "cudaLaunchCooperativeKernel")
       return true;
@@ -1173,6 +1555,69 @@ public:
   }
 
 private:
+  // Synthesise a resolved launch at a call site `W(kernel, launch_params,
+  // args...)` of a recognised launch wrapper. Binds the template-parameter
+  // callee to the concrete kernel argument and the by-reference struct
+  // parameter to the value constructed at the call site, then resolves
+  // geometry/args exactly as a literal launch at the call site would.
+  void handleLaunchWrapperCall(const CallExpr *CE, const WrapperInfo &WI) {
+    const FunctionDecl *Host = findHostFunction(CE, Ctx);
+
+    auto warn = [&] {
+      LaunchWarning W;
+      W.Reason = LaunchWarning::Kind::UnresolvedKernelCallee;
+      W.Loc = CE->getBeginLoc();
+      W.HostFunction = Host;
+      Warnings.push_back(std::move(W));
+    };
+
+    // Callee: the concrete function passed for the function-pointer param.
+    const FunctionDecl *Kernel = nullptr;
+    if (WI.KernelParamIdx < CE->getNumArgs())
+      Kernel = resolveLaunchKernelTarget(CE->getArg(WI.KernelParamIdx));
+    if (!Kernel)
+      return warn();
+
+    // Geometry: the struct value built at the call site, read through the
+    // ctor's member-init-list.
+    const CXXConstructExpr *Ctor = nullptr;
+    if (WI.StructParamIdx < CE->getNumArgs())
+      Ctor = resolveCallSiteStructCtor(CE->getArg(WI.StructParamIdx), Host,
+                                       CE->getBeginLoc(), Ctx);
+    const Expr *GridE = Ctor ? resolveFieldToCtorArg(Ctor, WI.GridField)
+                             : nullptr;
+    const Expr *BlockE = Ctor ? resolveFieldToCtorArg(Ctor, WI.BlockField)
+                              : nullptr;
+    if (!GridE || !BlockE)
+      return warn();
+
+    LaunchRecord R;
+    R.LaunchForm = LaunchRecord::Form::TripleBracket;
+    R.Kernel = Kernel;
+    R.HostFunction = Host;
+    R.Loc = CE->getBeginLoc();
+
+    SourceLocation LaunchLoc = CE->getBeginLoc();
+    R.Grid = resolveDim3(GridE, LaunchLoc, Ctx);
+    R.Block = resolveDim3(BlockE, LaunchLoc, Ctx);
+    if (WI.ShmemField)
+      R.SharedMem = resolveFieldToCtorArg(Ctor, WI.ShmemField);
+    if (WI.StreamField)
+      R.Stream = resolveFieldToCtorArg(Ctor, WI.StreamField);
+
+    // Forwarded args: every call argument except the kernel and struct.
+    for (unsigned I = 0, N = CE->getNumArgs(); I < N; ++I) {
+      if (I == WI.KernelParamIdx || I == WI.StructParamIdx)
+        continue;
+      R.Args.push_back(CE->getArg(I));
+    }
+
+    collectPathCondition(CE, R.HostFunction, Ctx, R.PathCondition);
+    collectConstBindings(R, Ctx);
+
+    Launches.push_back(std::move(R));
+  }
+
   ASTContext &Ctx;
   std::vector<LaunchRecord> &Launches;
   std::vector<LaunchWarning> &Warnings;

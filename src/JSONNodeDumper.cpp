@@ -2400,6 +2400,17 @@ void JSONDumper::emitSubstitutedExprBody(
     return;
   }
 
+  // A SubstNonTypeTemplateParmExpr is a transparent wrapper around a concrete
+  // value; the generic fall-through below would emit it with inner=[value]
+  // (1 item) instead of the required inner=[NonTypeTemplateParmDecl; value]
+  // (2 items). Inline its replacement — the same "resolve to the value"
+  // policy as the integer const-fold below, generalised to non-integer
+  // (e.g. bool) NTTPs. Mirrors the guard in emitStmtAsIsInline.
+  if (const auto *S = dyn_cast<SubstNonTypeTemplateParmExpr>(E)) {
+    emitSubstitutedExprBody(S->getReplacement(), Subst, Ctx);
+    return;
+  }
+
   // Substitution check: peel parens / implicit casts to see if the inner
   // is a DeclRefExpr to a substituted parameter. If so, splice in the
   // call-site argument via the regular resolution policy — discarding
@@ -2504,6 +2515,20 @@ void JSONDumper::emitSyntheticMemberAxisBody(StringRef VarName,
 }
 
 void JSONDumper::emitStmtAsIsInline(const Stmt *S) {
+  // A SubstNonTypeTemplateParmExpr is a transparent wrapper around a concrete
+  // substituted value. This "attributes + manual child recursion" emission
+  // would give it inner=[replacement] (1 item), but the round-trip contract
+  // for this node is inner=[NonTypeTemplateParmDecl; value] (2 items) —
+  // produced only by the ASTNodeTraverser's per-node override, which this
+  // path bypasses. Emit the replacement in its place, consistent with
+  // resolving the expression to its value (and with the const-fold paths in
+  // emitResolvedExprBody / emitSubstitutedExprBody). Reached e.g. via a
+  // path-condition conjunct that is itself a non-type template parameter
+  // (`if (transposed)` in an instantiated host function — see cpy.cu).
+  if (const auto *S2 = dyn_cast_or_null<SubstNonTypeTemplateParmExpr>(S)) {
+    emitStmtAsIsInline(S2->getReplacement());
+    return;
+  }
   NodeDumper.Visit(S);
   if (!S)
     return;

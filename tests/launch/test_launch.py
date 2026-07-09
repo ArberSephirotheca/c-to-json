@@ -26,7 +26,9 @@ from __future__ import annotations
 from _helpers import (
     binding_init_slot,
     const_bindings_by_name,
+    find_kind,
     find_launch_params,
+    find_warnings,
     run_c_to_json,
     slot_of,
 )
@@ -251,3 +253,89 @@ def test_ctor_inlining_disabled_by_default():
     init = binding_init_slot(bindings["I"])
     assert "ifirst" in init.refs
     assert "ilast" in init.refs
+
+
+# ---------------------------------------------------------------------------
+# Template launch-wrapper resolution (llama.cpp ggml_cuda_kernel_launch).
+#
+# A kernel launched indirectly through a function-template wrapper — whose
+# only `<<<...>>>` calls a function-pointer parameter and reads its geometry
+# from a by-reference struct parameter — is unresolvable at the chevron. It
+# must be recovered at each call site instead. See fixtures/launch_wrapper.cu.
+# ---------------------------------------------------------------------------
+
+
+def test_launch_wrapper_resolves_and_suppresses_wrapper_warning():
+    """The wrapper's own `<<<...>>>` no longer emits an unresolved-callee
+    warning; the two clean call sites resolve to full LaunchParams and the
+    mutated call site degrades to a single call-site warning."""
+    doc = run_c_to_json("launch_wrapper.cu")
+    lps = find_launch_params(doc)
+    warns = find_warnings(doc)
+
+    # Two resolvable call sites (const + non-const-clean launch_params).
+    hosts = sorted((lp["host_function"]["name"] for lp in lps))
+    assert hosts == ["my_kernel_cuda", "my_kernel_cuda_nonconst"]
+
+    # host_function is always the wrapper's caller, never the wrapper itself.
+    assert all(lp["host_function"]["name"] != "kernel_launch" for lp in lps)
+    assert all(lp["kernel"]["name"] == "my_kernel" for lp in lps)
+
+    # The mutated call site is the only warning, and it points at the call
+    # site (not the wrapper body).
+    assert len(warns) == 1
+    assert warns[0]["reason"] == "unresolved_kernel_callee"
+    assert warns[0]["host_function"]["name"] == "my_kernel_cuda_mutated"
+
+
+def test_launch_wrapper_recovers_geometry_and_args():
+    """Each resolved wrapper launch carries the geometry from the struct
+    built at the call site and the forwarded kernel arguments."""
+    doc = run_c_to_json("launch_wrapper.cu")
+    lps = {lp["host_function"]["name"]: lp for lp in find_launch_params(doc)}
+
+    for name in ("my_kernel_cuda", "my_kernel_cuda_nonconst"):
+        lp = lps[name]
+
+        # grid = dim3(MIN(MAX_GRID, num_blocks), 1, 1); the scalar->dim3
+        # conversion pins y = z = 1, and num_blocks survives as a DeclRef.
+        grid = slot_of(lp["grid"])
+        assert "num_blocks" in grid.refs, name
+        assert "2147483647" in grid.ints, name  # MAX_GRID = 0x7FFFFFFF
+
+        # block = dim3(BLOCK_SIZE, 1, 1) with BLOCK_SIZE = 256.
+        block = slot_of(lp["block"])
+        assert block.refs == set(), name
+        assert "256" in block.ints, name
+
+        # shared_mem folds to 0.
+        assert "0" in slot_of(lp["shared_mem"]).ints, name
+
+        # forwarded args are the call-site arguments after the struct.
+        args = slot_of(lp["args"])
+        assert {"x", "dst", "n"} <= args.refs, name
+
+        # num_blocks is a const local reachable from the launch.
+        assert "num_blocks" in const_bindings_by_name(lp)
+
+
+def test_nttp_in_path_condition_is_well_formed():
+    """A launch guarded by a bool non-type template parameter emits a
+    path condition free of raw SubstNonTypeTemplateParmExpr nodes: the
+    substituted value is inlined instead. Regression for the 1-inner
+    SubstNonTypeTemplateParmExpr crash on cpy.cu (faial exit 2)."""
+    doc = run_c_to_json("nttp_path_condition.cu")
+    lps = find_launch_params(doc)
+
+    # Both instantiations (flag = true / false) launch through the guard.
+    assert len(lps) == 2
+    for lp in lps:
+        # The launch carries the `if (flag)` guard as a path condition...
+        assert lp.get("path_condition") is not None
+        # ...but the SubstNonTypeTemplateParmExpr wrapper is unwrapped to its
+        # concrete replacement (a bool literal), so none survives. A surviving
+        # one would carry the wrong inner arity and abort the consumer.
+        assert find_kind(lp["path_condition"], "SubstNonTypeTemplateParmExpr") == []
+        assert find_kind(lp["path_condition"], "CXXBoolLiteralExpr"), (
+            "the guard's substituted bool value should be inlined"
+        )

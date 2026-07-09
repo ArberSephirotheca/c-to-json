@@ -67,6 +67,16 @@ def find_launch_params(doc) -> list[dict]:
     return list(_walk_kind(doc, "LaunchParam"))
 
 
+def find_warnings(doc) -> list[dict]:
+    """Return all ``LaunchParamWarning`` dicts anywhere in the document."""
+    return list(_walk_kind(doc, "LaunchParamWarning"))
+
+
+def find_kind(node, kind: str) -> list[dict]:
+    """Return every dict of the given ``kind`` anywhere under ``node``."""
+    return list(_walk_kind(node, kind))
+
+
 def const_bindings_by_name(launch_param: dict) -> dict[str, dict]:
     """Map binding name -> ``ConstBinding`` dict for a ``LaunchParam``.
 

@@ -148,8 +148,8 @@ struct make_unsigned;
 
 __host__ __device__ void __requires(bool);
 __host__ __device__ bool __other_int(int);
-__host__ __device__ bool __uniform_int(int);
-__host__ __device__ bool __distinct_int(int);
+__host__ __device__ bool __is_thread_unif(int);
+__host__ __device__ bool __is_thread_distinct(int);
 __device__ bool __is_pow2(int);
 /* ------- */
 

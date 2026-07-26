@@ -2,6 +2,7 @@
 #include <sstream>
 #include <iostream>
 
+#include "llvm/Support/Error.h"
 #include "llvm/Support/raw_os_ostream.h"
 #include "llvm/Support/ToolOutputFile.h"
 #include "llvm/Support/WithColor.h"
@@ -126,32 +127,39 @@ static void error(Twine Message) {
 }
 
 int main(int argc, const char **argv) {
-  if (auto ParserErr = CommonOptionsParser::create(argc, argv, AppCategory)) {
-    auto &OptionsParser = *ParserErr;
-    ClangTool Tool(OptionsParser.getCompilations(),
-                    OptionsParser.getSourcePathList());
+  auto ParserErr = CommonOptionsParser::create(argc, argv, AppCategory);
+  if (!ParserErr)
+    // Without this, a rejected command line fell through to the end of main()
+    // and implicitly returned 0, so an unknown flag produced exit 0, an empty
+    // stdout and (because create() reports through the Error rather than
+    // printing) no diagnostic at all.
+    error(llvm::toString(ParserErr.takeError()));
 
-    std::error_code EC;
-    // CBOR is binary; use OF_None so raw bytes pass through (Windows would
-    // otherwise mangle 0x0A).
-    auto OpenFlags =
-        EmitCbor.getValue() ? llvm::sys::fs::OF_None : llvm::sys::fs::OF_Text;
-    llvm::ToolOutputFile Out(OutputFileName, EC, OpenFlags);
-    if (EC)
-        error(EC.message());
+  // An empty source path list needs no check of its own: create() declares
+  // the positional list cl::OneOrMore, so it is already rejected above.
+  auto &OptionsParser = *ParserErr;
 
-    std::unique_ptr<OutputBackend> Backend;
-    if (EmitCbor.getValue())
-      Backend = std::make_unique<CborBackend>(Out.os());
-    else
-      Backend = std::make_unique<JsonBackend>(Out.os());
+  ClangTool Tool(OptionsParser.getCompilations(),
+                  OptionsParser.getSourcePathList());
 
-    PrinterFactory ac(*Backend);
-    auto result = Tool.run(newFrontendActionFactory(&ac).get());
+  std::error_code EC;
+  // CBOR is binary; use OF_None so raw bytes pass through (Windows would
+  // otherwise mangle 0x0A).
+  auto OpenFlags =
+      EmitCbor.getValue() ? llvm::sys::fs::OF_None : llvm::sys::fs::OF_Text;
+  llvm::ToolOutputFile Out(OutputFileName, EC, OpenFlags);
+  if (EC)
+      error(EC.message());
 
-    Out.keep();
-    return result;
-  } else {
-    // XXX: print out error
-  }
+  std::unique_ptr<OutputBackend> Backend;
+  if (EmitCbor.getValue())
+    Backend = std::make_unique<CborBackend>(Out.os());
+  else
+    Backend = std::make_unique<JsonBackend>(Out.os());
+
+  PrinterFactory ac(*Backend);
+  auto result = Tool.run(newFrontendActionFactory(&ac).get());
+
+  Out.keep();
+  return result;
 }

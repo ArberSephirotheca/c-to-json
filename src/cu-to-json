@@ -2,7 +2,7 @@
 PREFIX="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && cd .. && pwd )"
 
 usage() {
-        echo "Usage: $0 [--launch-params] [--launch-params-inline-ctor-fields] [--cbor] [-o OUT] [--print-id] FILENAME ..."
+        echo "Usage: $0 [--launch-params] [--launch-params-inline-ctor-fields] [--cbor] [-o OUT] [--print-id] [-p BUILD-PATH] FILENAME ..."
         echo -e "\t--launch-params\tEnable CUDA kernel-launch analysis"
         echo -e "\t--launch-params-inline-ctor-fields"
         echo -e "\t\t\tResolve obj.field launch-arg / dim refs through the"
@@ -11,6 +11,12 @@ usage() {
         echo -e "\t--cbor\t\tEmit CBOR (RFC 8949) instead of JSON"
         echo -e "\t--print-id\tInclude object runtime identifiers in output"
         echo -e "\t-o FILE\t\tWrite output to FILE (default stdout)"
+        echo -e "\t-p DIR\t\tRead the compile command for FILENAME from"
+        echo -e "\t\t\tDIR/compile_commands.json. The CUDA flags this"
+        echo -e "\t\t\twrapper adds are prepended to that command rather"
+        echo -e "\t\t\tthan replacing it, so the database's own -I/-D"
+        echo -e "\t\t\tflags still apply."
+        echo -e "\tFILENAME must come before any flags destined for clang"
         echo -e "\t... all remaining command line flags are passed to clang"
 }
 
@@ -21,11 +27,16 @@ fi
 
 c2j_args=()
 rest=()
-expect_o_value=0
+expect_value=0
+# Whether -p was seen. It changes how the CUDA flags below are delivered:
+# LibTooling builds a FixedCompilationDatabase from everything after `--` and
+# that database takes precedence over -p, so passing both would silently
+# discard the compile_commands.json entry.
+build_path_given=0
 for arg in "$@"; do
-        if [ "$expect_o_value" -eq 1 ]; then
+        if [ "$expect_value" -eq 1 ]; then
                 c2j_args+=("$arg")
-                expect_o_value=0
+                expect_value=0
                 continue
         fi
         case "$arg" in
@@ -43,16 +54,32 @@ for arg in "$@"; do
                         ;;
                 -o)
                         c2j_args+=(-o)
-                        expect_o_value=1
+                        expect_value=1
                         ;;
                 -o=*|-o*)
                         c2j_args+=("$arg")
+                        ;;
+                # Only the exact spellings LLVM's cl accepts for -p. A broader
+                # -p* glob would swallow clang flags such as -pipe.
+                -p|--p)
+                        c2j_args+=(-p)
+                        expect_value=1
+                        build_path_given=1
+                        ;;
+                -p=*|--p=*)
+                        c2j_args+=("-p=${arg#*=}")
+                        build_path_given=1
                         ;;
                 *)
                         rest+=("$arg")
                         ;;
         esac
 done
+
+if [ "$expect_value" -eq 1 ]; then
+        echo "$0: trailing option expects a value" >&2
+        exit 1
+fi
 
 if [ "${#rest[@]}" -lt 1 ]; then
         usage
@@ -62,14 +89,44 @@ fi
 filename="${rest[0]}"
 unset 'rest[0]'
 
-"$PREFIX"/bin/c-to-json "${c2j_args[@]}" "$filename" -- \
-  -x cuda \
-  -nocudainc \
-  -nocudalib \
-  -Wno-pragma-once-outside-header \
-  -Wno-register \
-  -I"$PREFIX/share/c-to-json/include" \
-  -include "$PREFIX/share/c-to-json/include/cuda.h" \
-  -include "$PREFIX/share/c-to-json/include/cuda_textures.h" \
-  -include "$PREFIX/share/c-to-json/include/cuda_curand.h" \
+# FILENAME is positional and must come first. Without this check an
+# unrecognised option lands in rest[] and becomes the "filename", the real
+# source path is pushed into the clang arguments, and c-to-json is left with
+# no source to translate.
+case "$filename" in
+        -*)
+                echo "$0: expected FILENAME but got option '$filename'" >&2
+                echo "$0: FILENAME must precede any flags meant for clang" >&2
+                exit 1
+                ;;
+esac
+
+cuda_flags=(
+  -x cuda
+  -nocudainc
+  -nocudalib
+  -Wno-pragma-once-outside-header
+  -Wno-register
+  -I"$PREFIX/share/c-to-json/include"
+  -include "$PREFIX/share/c-to-json/include/cuda.h"
+  -include "$PREFIX/share/c-to-json/include/cuda_textures.h"
+  -include "$PREFIX/share/c-to-json/include/cuda_curand.h"
+)
+
+if [ "$build_path_given" -eq 1 ]; then
+        # No `--`, so the compile_commands.json entry for FILENAME survives.
+        # The stub flags are prepended to it and any trailing user flags are
+        # appended, layering stubs < database < user overrides.
+        extra=()
+        for flag in "${cuda_flags[@]}"; do
+                extra+=("--extra-arg-before=$flag")
+        done
+        for flag in "${rest[@]}"; do
+                extra+=("--extra-arg=$flag")
+        done
+        exec "$PREFIX"/bin/c-to-json "${c2j_args[@]}" "${extra[@]}" "$filename"
+fi
+
+exec "$PREFIX"/bin/c-to-json "${c2j_args[@]}" "$filename" -- \
+  "${cuda_flags[@]}" \
   "${rest[@]}"

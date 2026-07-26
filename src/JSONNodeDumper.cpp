@@ -1480,6 +1480,17 @@ void JSONNodeDumper::VisitCXXThisExpr(const CXXThisExpr *TE) {
 }
 
 void JSONNodeDumper::VisitCastExpr(const CastExpr *CE) {
+  // Clang's own classification of the conversion, spelled exactly as
+  // upstream's JSON AST dumper spells it ("IntegralCast", "LValueToRValue",
+  // "BitCast", ...). Consumers would otherwise have to re-derive it by
+  // comparing this node's type against the operand's, which cannot separate
+  // reinterpretations from value conversions (BitCast vs IntegralCast can
+  // present with the same type pair).
+  //
+  // ConstStmtVisitor dispatches every CastExpr subclass without its own
+  // Visit method here, so this one line covers CStyleCastExpr and the
+  // CXX*CastExpr family as well as ImplicitCastExpr.
+  OB.attribute("castKind", CE->getCastKindName());
   if (!CE->path_empty()) {
     OB.attributeArrayN("path", CE->path_size(), [&] {
       for (auto I = CE->path_begin(), E = CE->path_end(); I != E; ++I) {

@@ -16,7 +16,10 @@ long long strtoll(const char *nptr, char **endptr, int base);
 double strtod(const char *nptr, char **endptr);
 float strtof(const char *nptr, char **endptr);
 long double strtold(const char *nptr, char **endptr);
-__device__ __host__ void free( void* ptr );
+/* Deallocation touches no cell an analysis of this AST models, so an
+ * empty body is the whole of it. It carries a body rather than a bare
+ * declaration so that a caller is not left with an unresolvable call. */
+__device__ __host__ void free( void* ptr ) {}
 void exit( int exit_code );
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 255

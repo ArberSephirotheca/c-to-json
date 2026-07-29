@@ -215,8 +215,22 @@ __host__ __device__ float atan2f ( float  y, float  x );
 __host__ __device__ float powf ( float  x, float  y );
 __host__ __device__ double acos ( double  x );
 __device__ float __fsqrt_rn ( float  x );
-__host__ __device__ void __sincosf( float  x, float* sptr, float* cptr );
-__host__ __device__ void sincosf( float  x, float* sptr, float* cptr );
+/* Functions that store through a pointer parameter carry a body rather
+ * than a bare declaration, so that the store is visible to an analysis
+ * walking this AST. A declaration alone hides it, and the value written
+ * is left as an uninitialised local because it is the location that is
+ * being modelled, not the arithmetic: pinning it to the argument would
+ * claim sptr[0] == x, which is false. */
+__host__ __device__ void __sincosf( float  x, float* sptr, float* cptr ) {
+  float s, c;
+  sptr[0] = s;
+  cptr[0] = c;
+}
+__host__ __device__ void sincosf( float  x, float* sptr, float* cptr ) {
+  float s, c;
+  sptr[0] = s;
+  cptr[0] = c;
+}
 __host__ __device__ double pow(double x, double y);
 extern __host__ __device__ float rsqrtf(float x);
 extern __host__ __device__ double rsqrt(double x);
@@ -312,7 +326,12 @@ extern __host__ __device__ float acosf(float x);
 extern __host__ __device__ float asinf(float x);
 extern __host__ __device__ long lroundf(float x);
 extern __host__ __device__ long lround(double x);
-extern __host__ __device__ float frexpf(float x, int *exp);
+__host__ __device__ float frexpf(float x, int *exp) {
+  float mantissa;
+  int e;
+  exp[0] = e;
+  return mantissa;
+}
 extern __host__ __device__ double frexp(double x, int *exp);
 extern __host__ __device__ float sinpif(float x);
 extern __host__ __device__ double sinpi(double x);
@@ -501,14 +520,58 @@ __device__ unsigned int __viaddmin_s16x2_relu(unsigned int a, unsigned int b, un
 __device__ unsigned int __viaddmax_s16x2_relu_(unsigned int a, unsigned int b, unsigned int c);
 __device__ int __vimax_s32_relu(int a, int b);
 __device__ int __vimin_s32_relu(int a, int b);
-__device__ unsigned int __vibmax_s32(int a, int b, bool *p);
-__device__ unsigned int __vibmin_s32(int a, int b, bool *p);
-__device__ unsigned int __vibmax_u32(unsigned int a, unsigned int b, bool *p);
-__device__ unsigned int __vibmin_u32(unsigned int a, unsigned int b, bool *p);
-__device__ unsigned int __vibmax_s16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
-__device__ unsigned int __vibmin_s16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
-__device__ unsigned int __vibmax_u16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
-__device__ unsigned int __vibmin_u16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo);
+__device__ unsigned int __vibmax_s32(int a, int b, bool *p) {
+  unsigned int r;
+  bool flag;
+  p[0] = flag;
+  return r;
+}
+__device__ unsigned int __vibmin_s32(int a, int b, bool *p) {
+  unsigned int r;
+  bool flag;
+  p[0] = flag;
+  return r;
+}
+__device__ unsigned int __vibmax_u32(unsigned int a, unsigned int b, bool *p) {
+  unsigned int r;
+  bool flag;
+  p[0] = flag;
+  return r;
+}
+__device__ unsigned int __vibmin_u32(unsigned int a, unsigned int b, bool *p) {
+  unsigned int r;
+  bool flag;
+  p[0] = flag;
+  return r;
+}
+__device__ unsigned int __vibmax_s16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo) {
+  unsigned int r;
+  bool hi, lo;
+  p_hi[0] = hi;
+  p_lo[0] = lo;
+  return r;
+}
+__device__ unsigned int __vibmin_s16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo) {
+  unsigned int r;
+  bool hi, lo;
+  p_hi[0] = hi;
+  p_lo[0] = lo;
+  return r;
+}
+__device__ unsigned int __vibmax_u16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo) {
+  unsigned int r;
+  bool hi, lo;
+  p_hi[0] = hi;
+  p_lo[0] = lo;
+  return r;
+}
+__device__ unsigned int __vibmin_u16x2(unsigned int a, unsigned int b, bool *p_hi, bool *p_lo) {
+  unsigned int r;
+  bool hi, lo;
+  p_hi[0] = hi;
+  p_lo[0] = lo;
+  return r;
+}
 __device__ unsigned int __vimax_s16x2_relu(unsigned int a, unsigned int b);
 __device__ unsigned int __vimin_s16x2_relu(unsigned int a, unsigned int b);
 __device__ int __vimax3_s32(int a, int b, int c);

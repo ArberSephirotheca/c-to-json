@@ -157,12 +157,16 @@ private:
   StringRef getCommentCommandName(unsigned CommandID) const;
 
 public:
+  // ShareStreamWith, when non-null, makes this dumper write into the node
+  // tree that dumper is building rather than starting one of its own; see
+  // OutputStreamer's sharing constructor.
   JSONNodeDumper(OutputBackend &OB,
                                const SourceManager *SM,
                                const PrintingPolicy &PrintPolicy,
                                const comments::CommandTraits *Traits,
-                               const SerializationOptions &Opts)
-      : OutputStreamer(OB),
+                               const SerializationOptions &Opts,
+                               OutputStreamer *ShareStreamWith = nullptr)
+      : OutputStreamer(OB, ShareStreamWith),
         SM(SM), PrintPolicy(PrintPolicy),
         Traits(Traits), LastLocLine(0), Opts(Opts) {}
 
@@ -338,6 +342,10 @@ public:
 
 class JSONDumper : public ASTNodeTraverser<JSONDumper, JSONNodeDumper> {
   JSONNodeDumper NodeDumper;
+  // The translation unit this dumper is bound to, when it was built from an
+  // ASTContext. Null for the lower-level constructor, which is handed the
+  // SourceManager and friends directly.
+  ASTContext *TUContext = nullptr;
 
   template <typename SpecializationDecl>
   void writeTemplateDeclSpecialization(const SpecializationDecl *SD,
@@ -400,14 +408,35 @@ class JSONDumper : public ASTNodeTraverser<JSONDumper, JSONNodeDumper> {
   }
 
 public:
+  // ShareStreamWith, when non-null, makes this dumper append to the node tree
+  // that dumper is writing instead of starting one of its own. dumpProgram
+  // uses it to put several translation units into a single program.
   JSONDumper(OutputBackend &OB, ASTContext &Ctx,
-             const SerializationOptions &Opts)
+             const SerializationOptions &Opts,
+             JSONDumper *ShareStreamWith = nullptr)
       : JSONDumper(OB, &Ctx.getCommentCommandTraits(),
-                   &Ctx.getSourceManager(), Ctx.getPrintingPolicy(), Opts) {}
+                   &Ctx.getSourceManager(), Ctx.getPrintingPolicy(), Opts,
+                   ShareStreamWith ? &ShareStreamWith->NodeDumper : nullptr) {
+    TUContext = &Ctx;
+  }
   JSONDumper(OutputBackend &OB, const comments::CommandTraits *Traits,
              const SourceManager *SM, const PrintingPolicy &PrintPolicy,
-             const SerializationOptions &Opts)
-      : NodeDumper(OB, SM, PrintPolicy, Traits, Opts) {}
+             const SerializationOptions &Opts,
+             OutputStreamer *ShareStreamWith = nullptr)
+      : NodeDumper(OB, SM, PrintPolicy, Traits, Opts, ShareStreamWith) {}
+
+  // Write one program to OB: a single TranslationUnitDecl node whose inner[]
+  // is the concatenation of the top-level declarations of every unit in
+  // Units, in that order. Nothing is merged -- a declaration appearing in two
+  // units (from a shared header, say) appears twice.
+  //
+  // Every unit must still be alive, and must have been parsed by this
+  // process, for the ids emitted under PrintId to mean anything: they are
+  // node addresses, so they are only unique while the contexts they were
+  // allocated from are all live.
+  static void dumpProgram(OutputBackend &OB,
+                          llvm::ArrayRef<ASTContext *> Units,
+                          const SerializationOptions &Opts);
 
   JSONNodeDumper &doGetNodeDelegate() { return NodeDumper; }
 
@@ -421,17 +450,13 @@ public:
     writeTemplateDecl(VTD, false);
   }
 
-  // Override so that, after the regular AST walk over a TranslationUnitDecl
-  // finishes, we append one {"kind": "LaunchParam", ...} entry per CUDA
-  // launch site to TU.inner[]. All other Decls go through the base path.
-#if LLVM_VERSION_MAJOR >= 20
-  void Visit(const Decl *D, bool VisitLocs = false);
-#else
-  void Visit(const Decl *D);
-#endif
-
 private:
   using BaseTraverser = ASTNodeTraverser<JSONDumper, JSONNodeDumper>;
+
+  // Body of dumpProgram. Called on the dumper for the first unit -- that unit
+  // supplies the TranslationUnitDecl node itself -- with the per-unit dumpers
+  // in input order, all sharing this one's stream.
+  void writeProgram(llvm::ArrayRef<std::unique_ptr<JSONDumper>> Units);
 
   void emitLaunchParams(ASTContext &Ctx);
   void emitLaunchParam(const cuda_launch::LaunchRecord &R, ASTContext &Ctx);

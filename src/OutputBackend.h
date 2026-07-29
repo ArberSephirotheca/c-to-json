@@ -140,15 +140,35 @@ public:
 // when a new sibling is added it is finalised with IsLastChild=false, when
 // the parent closes any leftover lambdas are drained with IsLastChild=true.
 class OutputStreamer {
-  bool FirstChild = true;
-  bool TopLevel = true;
-  llvm::SmallVector<std::function<void(bool IsLastChild)>, 32> Pending;
+public:
+  // Where a streamer is in the tree it is writing: whether the current
+  // parent has opened its array yet, whether anything has been written at
+  // all, and the deferred sibling lambdas. Held apart from the streamer so
+  // that several streamers can drive one node tree -- see the sharing
+  // constructor below.
+  struct StreamState {
+    bool FirstChild = true;
+    bool TopLevel = true;
+    llvm::SmallVector<std::function<void(bool IsLastChild)>, 32> Pending;
+  };
+
+private:
+  StreamState OwnState;
+  StreamState &S;
 
 protected:
   OutputBackend &OB;
 
 public:
-  explicit OutputStreamer(OutputBackend &Backend) : OB(Backend) {}
+  // With ShareWith null the streamer owns its state, which is the ordinary
+  // case. Passing another streamer makes the two write into the same node
+  // tree: a child added through either one becomes a sibling of a child
+  // added through the other. Used when one program is dumped from several
+  // translation units, where each unit needs its own dumper (its own
+  // SourceManager and printing policy) but the output is a single tree.
+  explicit OutputStreamer(OutputBackend &Backend,
+                          OutputStreamer *ShareWith = nullptr)
+      : S(ShareWith ? ShareWith->S : OwnState), OB(Backend) {}
 
   template <typename Fn> void AddChild(Fn DoAddChild) {
     return AddChild("", DoAddChild);
@@ -156,36 +176,36 @@ public:
 
   template <typename Fn>
   void AddChild(llvm::StringRef Label, Fn DoAddChild) {
-    if (TopLevel) {
-      TopLevel = false;
+    if (S.TopLevel) {
+      S.TopLevel = false;
       OB.objectBegin();
       DoAddChild();
-      while (!Pending.empty()) {
-        Pending.back()(true);
-        Pending.pop_back();
+      while (!S.Pending.empty()) {
+        S.Pending.back()(true);
+        S.Pending.pop_back();
       }
       OB.objectEnd();
-      TopLevel = true;
+      S.TopLevel = true;
       return;
     }
 
     std::string LabelStr = !Label.empty() ? Label.str() : "inner";
-    bool WasFirstChild = FirstChild;
+    bool WasFirstChild = S.FirstChild;
     auto DumpWithIndent = [=, this](bool IsLastChild) {
       if (WasFirstChild) {
         OB.attributeBegin(LabelStr);
         OB.arrayBegin();
       }
 
-      FirstChild = true;
-      unsigned Depth = Pending.size();
+      S.FirstChild = true;
+      unsigned Depth = S.Pending.size();
       OB.objectBegin();
 
       DoAddChild();
 
-      while (Depth < Pending.size()) {
-        Pending.back()(true);
-        Pending.pop_back();
+      while (Depth < S.Pending.size()) {
+        S.Pending.back()(true);
+        S.Pending.pop_back();
       }
 
       OB.objectEnd();
@@ -196,33 +216,33 @@ public:
       }
     };
 
-    if (FirstChild) {
-      Pending.push_back(std::move(DumpWithIndent));
+    if (S.FirstChild) {
+      S.Pending.push_back(std::move(DumpWithIndent));
     } else {
-      Pending.back()(false);
-      Pending.back() = std::move(DumpWithIndent);
+      S.Pending.back()(false);
+      S.Pending.back() = std::move(DumpWithIndent);
     }
-    FirstChild = false;
+    S.FirstChild = false;
   }
 
   template <typename Fn>
   void AddSingleChild(llvm::StringRef Label, Fn DoAddChild) {
     OB.attributeBegin(Label);
-    bool SavedFirstChild = FirstChild;
-    FirstChild = true;
-    unsigned Depth = Pending.size();
+    bool SavedFirstChild = S.FirstChild;
+    S.FirstChild = true;
+    unsigned Depth = S.Pending.size();
     OB.objectBegin();
 
     DoAddChild();
 
-    while (Depth < Pending.size()) {
-      Pending.back()(true);
-      Pending.pop_back();
+    while (Depth < S.Pending.size()) {
+      S.Pending.back()(true);
+      S.Pending.pop_back();
     }
 
     OB.objectEnd();
     OB.attributeEnd();
-    FirstChild = SavedFirstChild;
+    S.FirstChild = SavedFirstChild;
   }
 };
 

@@ -7,26 +7,21 @@
 #include "llvm/Support/ToolOutputFile.h"
 #include "llvm/Support/WithColor.h"
 
-// Declares clang::SyntaxOnlyAction.
-#include "clang/Frontend/FrontendActions.h"
+// Declares clang::ASTUnit -- one input, parsed and retained.
+#include "clang/Frontend/ASTUnit.h"
 #include "clang/Tooling/CommonOptionsParser.h"
 #include "clang/Tooling/Tooling.h"
 // Declares llvm::cl::extrahelp.
 #include "llvm/Support/CommandLine.h"
-#include "clang/ASTMatchers/ASTMatchers.h"
-#include "clang/ASTMatchers/ASTMatchFinder.h"
-#include "clang/AST/RecursiveASTVisitor.h"
 
 #include "CborBackend.h"
 #include "JSONNodeDumper.h"
 #include "JsonBackend.h"
 #include "OutputBackend.h"
-#include "clang/AST/ASTConsumer.h"
 
 using namespace clang::tooling;
 using namespace llvm;
 using namespace clang;
-using namespace clang::ast_matchers;
 
 // Apply a custom category to all command-line options so that they are the
 // only ones displayed.
@@ -74,53 +69,6 @@ static cl::opt<std::string> OutputFileName(
     cl::value_desc("filename"),
     cl::cat(AppCategory));
 
-class JSONPrinter : public ASTConsumer,
-                public RecursiveASTVisitor<JSONPrinter> {
-  typedef RecursiveASTVisitor<JSONPrinter> base;
-
-public:
-  JSONPrinter(OutputBackend &OB)
-      : OB(OB)
-      {}
-
-  void HandleTranslationUnit(ASTContext &Context) override {
-    TranslationUnitDecl *D = Context.getTranslationUnitDecl();
-    if (D) {
-      auto &Context = D->getASTContext();
-      SerializationOptions Opts;
-      Opts.PrintId = PrintId.getValue();
-      Opts.LaunchParams = LaunchParams.getValue();
-      Opts.InlineCtorFields = InlineCtorFields.getValue();
-      JSONDumper P(OB, Context, Opts);
-      P.Visit(D);
-      OB.flush();
-    } else {
-      base::TraverseDecl(D);
-    }
-  }
-
-private:
-  OutputBackend &OB;
-};
-
-struct PrinterFactory {
-
-  PrinterFactory(OutputBackend &OB) : OB(OB)
-    {}
-
-  std::unique_ptr<clang::ASTConsumer> newASTConsumer() {
-#if LLVM_VERSION_MAJOR <= 9
-    return llvm::make_unique<JSONPrinter>(OB);
-#else
-    return std::make_unique<JSONPrinter>(OB);
-#endif
-  }
-
-  private:
-
-  OutputBackend &OB;
-};
-
 static void error(Twine Message) {
   WithColor::error() << Message << '\n';
   exit(1);
@@ -142,6 +90,37 @@ int main(int argc, const char **argv) {
   ClangTool Tool(OptionsParser.getCompilations(),
                   OptionsParser.getSourcePathList());
 
+  // Every input is parsed by this one process, and every AST stays alive until
+  // the whole program has been written -- hence buildASTs rather than run(),
+  // which tears each unit down before starting the next. The ids emitted under
+  // --print-id are node addresses, and a consumer uses them to tie a call site
+  // to the declaration it references. Addresses are only unique while the
+  // contexts they were allocated from are all live, so a unit freed early (or
+  // parsed by a second process) could hand out an address a later unit reuses,
+  // and the call would resolve, silently, to the wrong declaration.
+  std::vector<std::unique_ptr<ASTUnit>> ASTs;
+  int Result = Tool.buildASTs(ASTs);
+
+  std::vector<ASTContext *> Units;
+  Units.reserve(ASTs.size());
+  for (const auto &AST : ASTs) {
+    // buildASTs only reports whether a unit could be constructed at all: a
+    // source that failed to compile still yields an ASTUnit, so on its own it
+    // would turn a fatal error into exit 0. run() failed the invocation on any
+    // diagnostic error, and that contract is what stops a batch harness
+    // reading a broken file as an empty one, so re-impose it here.
+    if (AST->getDiagnostics().hasErrorOccurred())
+      Result = 1;
+    Units.push_back(&AST->getASTContext());
+  }
+
+  if (Units.empty()) {
+    WithColor::error() << "no input file could be parsed\n";
+    // buildASTs already returns non-zero here; the fallback covers the case
+    // where it somehow reported success with nothing built.
+    return Result ? Result : 1;
+  }
+
   std::error_code EC;
   // CBOR is binary; use OF_None so raw bytes pass through (Windows would
   // otherwise mangle 0x0A).
@@ -157,9 +136,14 @@ int main(int argc, const char **argv) {
   else
     Backend = std::make_unique<JsonBackend>(Out.os());
 
-  PrinterFactory ac(*Backend);
-  auto result = Tool.run(newFrontendActionFactory(&ac).get());
+  SerializationOptions Opts;
+  Opts.PrintId = PrintId.getValue();
+  Opts.LaunchParams = LaunchParams.getValue();
+  Opts.InlineCtorFields = InlineCtorFields.getValue();
+
+  JSONDumper::dumpProgram(*Backend, Units, Opts);
+  Backend->flush();
 
   Out.keep();
-  return result;
+  return Result;
 }

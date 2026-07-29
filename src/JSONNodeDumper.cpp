@@ -1992,47 +1992,64 @@ void JSONNodeDumper::visitVerbatimLineComment(
 }
 
 //===----------------------------------------------------------------------===//
-// JSONDumper: TU-tail launch-param emission.
+// JSONDumper: whole-program emission, and the TU-tail launch-param hook.
 //
-// After the regular AST walk over a TranslationUnitDecl finishes, append one
-// {"kind": "LaunchParam", ...} entry per CUDA launch site (and per warning)
-// to TU.inner[]. Expression slots (grid/block/shared_mem/stream/args) carry
-// resolved AST subtrees, with synthesis where the source has no real node
+// One invocation may be given several sources. They are dumped as a single
+// TranslationUnitDecl node whose inner[] is every unit's top-level decls
+// concatenated in input order, which is what lets a call in one file reach a
+// definition in another. No merging: a declaration that reaches two units
+// through a shared header is emitted twice.
+//
+// After a unit's decls, when the option is on, one {"kind": "LaunchParam",
+// ...} entry per CUDA launch site (and per warning) is appended to the same
+// array. Expression slots (grid/block/shared_mem/stream/args) carry resolved
+// AST subtrees, with synthesis where the source has no real node
 // (default-ctor + field stores, escape, default-1 axes).
 //===----------------------------------------------------------------------===//
 
-#if LLVM_VERSION_MAJOR >= 20
-void JSONDumper::Visit(const Decl *D, bool VisitLocs) {
-#else
-void JSONDumper::Visit(const Decl *D) {
-#endif
-  if (D && isa<TranslationUnitDecl>(D)) {
-    NodeDumper.AddChild([this, D
-#if LLVM_VERSION_MAJOR >= 20
-                         , VisitLocs
-#endif
-                        ] {
-      NodeDumper.Visit(D);
-      ConstDeclVisitor<JSONDumper>::Visit(D);
-      for (const auto *A : D->attrs())
-        BaseTraverser::Visit(A);
+void JSONDumper::dumpProgram(OutputBackend &OB, ArrayRef<ASTContext *> Units,
+                             const SerializationOptions &Opts) {
+  assert(!Units.empty() && "dumpProgram needs at least one translation unit");
+
+  // A dumper per unit rather than one dumper retargeted between units. The
+  // per-unit state (SourceManager, printing policy, comment traits, the
+  // loc-dedup cursor) belongs to exactly one context, and a child's output is
+  // *deferred*: the lambda queued for a unit's last decl only runs once the
+  // next unit's first decl is added. Retargeting a single dumper would
+  // therefore print that last decl -- its SourceLocations belonging to one
+  // context -- through the next unit's SourceManager. Separate dumpers each
+  // keep their own; they share one stream, so the children still land in the
+  // same inner[] array.
+  std::vector<std::unique_ptr<JSONDumper>> Dumpers;
+  Dumpers.reserve(Units.size());
+  for (ASTContext *Ctx : Units)
+    Dumpers.push_back(std::make_unique<JSONDumper>(
+        OB, *Ctx, Opts, Dumpers.empty() ? nullptr : Dumpers.front().get()));
+
+  Dumpers.front()->writeProgram(Dumpers);
+}
+
+void JSONDumper::writeProgram(ArrayRef<std::unique_ptr<JSONDumper>> Units) {
+  const TranslationUnitDecl *TU = TUContext->getTranslationUnitDecl();
+  // Runs synchronously: this is the stream's first AddChild, so it takes the
+  // top-level path, which invokes the body rather than queueing it. Capturing
+  // by reference is safe only for that reason.
+  NodeDumper.AddChild([&] {
+    NodeDumper.Visit(TU);
+    ConstDeclVisitor<JSONDumper>::Visit(TU);
+    for (const auto &U : Units) {
+      ASTContext &Ctx = *U->TUContext;
+      const TranslationUnitDecl *UnitTU = Ctx.getTranslationUnitDecl();
+      for (const auto *A : UnitTU->attrs())
+        U->BaseTraverser::Visit(A);
       if (const comments::FullComment *Comment =
-              D->getASTContext().getLocalCommentForDeclUncached(D))
-        BaseTraverser::Visit(Comment, Comment);
-      dumpDeclContext(cast<DeclContext>(D));
+              Ctx.getLocalCommentForDeclUncached(UnitTU))
+        U->BaseTraverser::Visit(Comment, Comment);
+      U->dumpDeclContext(cast<DeclContext>(UnitTU));
       if (NodeDumper.Opts.LaunchParams)
-        emitLaunchParams(D->getASTContext());
-#if LLVM_VERSION_MAJOR >= 20
-      (void)VisitLocs;
-#endif
-    });
-    return;
-  }
-#if LLVM_VERSION_MAJOR >= 20
-  BaseTraverser::Visit(D, VisitLocs);
-#else
-  BaseTraverser::Visit(D);
-#endif
+        U->emitLaunchParams(Ctx);
+    }
+  });
 }
 
 void JSONDumper::emitLaunchParams(ASTContext &Ctx) {

@@ -2,7 +2,7 @@
 PREFIX="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && cd .. && pwd )"
 
 usage() {
-        echo "Usage: $0 [--launch-params] [--launch-params-inline-ctor-fields] [--cbor] [-o OUT] [--print-id] [-p BUILD-PATH] FILENAME ..."
+        echo "Usage: $0 [--launch-params] [--launch-params-inline-ctor-fields] [--cbor] [-o OUT] [--print-id] [-p BUILD-PATH] FILENAME [FILENAME ...] ..."
         echo -e "\t--launch-params\tEnable CUDA kernel-launch analysis"
         echo -e "\t--launch-params-inline-ctor-fields"
         echo -e "\t\t\tResolve obj.field launch-arg / dim refs through the"
@@ -16,8 +16,11 @@ usage() {
         echo -e "\t\t\twrapper adds are prepended to that command rather"
         echo -e "\t\t\tthan replacing it, so the database's own -I/-D"
         echo -e "\t\t\tflags still apply."
-        echo -e "\tFILENAME must come before any flags destined for clang"
+        echo -e "\tEvery FILENAME must come before any flags destined for clang"
         echo -e "\t... all remaining command line flags are passed to clang"
+        echo -e "\tSeveral sources are parsed in one process and emitted as a"
+        echo -e "\tsingle program, so a call in one file resolves against a"
+        echo -e "\tdefinition in another"
 }
 
 if [ $# -lt 1 ]; then
@@ -86,20 +89,38 @@ if [ "${#rest[@]}" -lt 1 ]; then
         exit 1
 fi
 
-filename="${rest[0]}"
-unset 'rest[0]'
+# The sources are the leading run of positional arguments; everything from
+# the first flag onwards belongs to clang. More than one source is allowed:
+# c-to-json parses them in a single process and emits one program, which is
+# what lets a launch in one .cu reach a __global__ defined in another.
+#
+# Splitting at the first flag is also the check that an unrecognised option
+# never becomes a "filename". Without it that option took the source slot, the
+# real path was pushed into the clang arguments, and c-to-json was left with
+# nothing to translate.
+sources=()
+clang_args=()
+seen_flag=0
+for arg in "${rest[@]}"; do
+        if [ "$seen_flag" -eq 0 ]; then
+                case "$arg" in
+                        -*)
+                                seen_flag=1
+                                ;;
+                        *)
+                                sources+=("$arg")
+                                continue
+                                ;;
+                esac
+        fi
+        clang_args+=("$arg")
+done
 
-# FILENAME is positional and must come first. Without this check an
-# unrecognised option lands in rest[] and becomes the "filename", the real
-# source path is pushed into the clang arguments, and c-to-json is left with
-# no source to translate.
-case "$filename" in
-        -*)
-                echo "$0: expected FILENAME but got option '$filename'" >&2
-                echo "$0: FILENAME must precede any flags meant for clang" >&2
-                exit 1
-                ;;
-esac
+if [ "${#sources[@]}" -lt 1 ]; then
+        echo "$0: expected FILENAME but got option '${rest[0]}'" >&2
+        echo "$0: every FILENAME must precede any flags meant for clang" >&2
+        exit 1
+fi
 
 cuda_flags=(
   -x cuda
@@ -114,19 +135,19 @@ cuda_flags=(
 )
 
 if [ "$build_path_given" -eq 1 ]; then
-        # No `--`, so the compile_commands.json entry for FILENAME survives.
-        # The stub flags are prepended to it and any trailing user flags are
+        # No `--`, so each source's compile_commands.json entry survives. The
+        # stub flags are prepended to it and any trailing user flags are
         # appended, layering stubs < database < user overrides.
         extra=()
         for flag in "${cuda_flags[@]}"; do
                 extra+=("--extra-arg-before=$flag")
         done
-        for flag in "${rest[@]}"; do
+        for flag in "${clang_args[@]}"; do
                 extra+=("--extra-arg=$flag")
         done
-        exec "$PREFIX"/bin/c-to-json "${c2j_args[@]}" "${extra[@]}" "$filename"
+        exec "$PREFIX"/bin/c-to-json "${c2j_args[@]}" "${extra[@]}" "${sources[@]}"
 fi
 
-exec "$PREFIX"/bin/c-to-json "${c2j_args[@]}" "$filename" -- \
+exec "$PREFIX"/bin/c-to-json "${c2j_args[@]}" "${sources[@]}" -- \
   "${cuda_flags[@]}" \
-  "${rest[@]}"
+  "${clang_args[@]}"

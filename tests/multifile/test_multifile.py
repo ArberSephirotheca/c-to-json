@@ -218,6 +218,43 @@ def test_the_two_units_are_not_the_same_nodes(dumps):
 
 
 # --------------------------------------------------------------------------
+# stderr carries diagnostics and nothing else
+# --------------------------------------------------------------------------
+
+
+def test_several_sources_print_nothing_to_stderr():
+    """No progress chatter, however many sources are given.
+
+    ``ClangTool::run`` announces ``[N/M] Processing file ...`` whenever it
+    holds more than one path, and faial-drf wants stderr to carry
+    diagnostics only. Each source gets its own tool so the line never fires.
+    """
+    cp = subprocess.run(
+        [str(C_TO_JSON), str(FIXTURES / "main.cu"), str(FIXTURES / "worker.cu"),
+         "--", *CUDA_FLAGS],
+        capture_output=True, text=True,
+    )
+    assert cp.returncode == 0, cp.stderr[:400]
+    assert cp.stderr == "", f"stderr not empty: {cp.stderr[:300]!r}"
+
+
+def test_diagnostics_still_reach_stderr(tmp_path):
+    """The counterpart: silencing progress must not silence errors.
+
+    Keeps the test above honest — muting stderr wholesale would pass it.
+    """
+    broken = tmp_path / "broken.cu"
+    broken.write_text("__global__ void k(int *p) { p[0] = no_such_name; }\n")
+    cp = subprocess.run(
+        [str(C_TO_JSON), str(FIXTURES / "worker.cu"), str(broken),
+         "--", *CUDA_FLAGS],
+        capture_output=True, text=True,
+    )
+    assert cp.returncode != 0, "a source that failed to compile exited 0"
+    assert "error:" in cp.stderr
+
+
+# --------------------------------------------------------------------------
 # cu-to-json: the wrapper takes several sources
 # --------------------------------------------------------------------------
 

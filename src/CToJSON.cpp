@@ -87,9 +87,6 @@ int main(int argc, const char **argv) {
   // the positional list cl::OneOrMore, so it is already rejected above.
   auto &OptionsParser = *ParserErr;
 
-  ClangTool Tool(OptionsParser.getCompilations(),
-                  OptionsParser.getSourcePathList());
-
   // Every input is parsed by this one process, and every AST stays alive until
   // the whole program has been written -- hence buildASTs rather than run(),
   // which tears each unit down before starting the next. The ids emitted under
@@ -98,8 +95,25 @@ int main(int argc, const char **argv) {
   // contexts they were allocated from are all live, so a unit freed early (or
   // parsed by a second process) could hand out an address a later unit reuses,
   // and the call would resolve, silently, to the wrong declaration.
+  //
+  // One ClangTool per source rather than one over the whole list, because
+  // ClangTool::run announces "[N/M] Processing file ..." on stderr whenever it
+  // is given more than one file. The output is consumed by faial-drf, which
+  // wants diagnostics on stderr and nothing else, and ClangTool exposes no
+  // switch for that line (setPrintErrorMessage governs only the "Error while
+  // processing" message). A tool holding a single path never reaches it. The
+  // units still all end up in one vector, alive together, so the id argument
+  // above is unaffected.
+  int Result = 0;
   std::vector<std::unique_ptr<ASTUnit>> ASTs;
-  int Result = Tool.buildASTs(ASTs);
+  for (const std::string &Source : OptionsParser.getSourcePathList()) {
+    ClangTool Tool(OptionsParser.getCompilations(), {Source});
+    std::vector<std::unique_ptr<ASTUnit>> Built;
+    if (int R = Tool.buildASTs(Built))
+      Result = R;
+    for (auto &AST : Built)
+      ASTs.push_back(std::move(AST));
+  }
 
   std::vector<ASTContext *> Units;
   Units.reserve(ASTs.size());

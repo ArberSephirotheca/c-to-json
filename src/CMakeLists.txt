@@ -18,11 +18,6 @@ set(APP_SRC
   LaunchAnalysis.cpp
 )
 
-set(LAUNCH_PARAMS_SRC
-  LaunchParams.cpp
-  LaunchAnalysis.cpp
-)
-
 set(BACKEND_TEST_SRC
   test_backends.cpp
   CborBackend.cpp
@@ -30,14 +25,12 @@ set(BACKEND_TEST_SRC
 
 if(MINGW)
   list(APPEND APP_SRC win-imp-stubs.cpp)
-  list(APPEND LAUNCH_PARAMS_SRC win-imp-stubs.cpp)
 endif()
 
 # remove trailing whitespaces
 string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
 
 add_executable(c-to-json ${APP_SRC})
-add_executable(c-launch-params ${LAUNCH_PARAMS_SRC})
 add_executable(test-backends ${BACKEND_TEST_SRC})
 
 # LLVM 22+ introduces circular static-library dependencies (e.g. clangDriver
@@ -85,6 +78,5 @@ if(MINGW)
 endif()
 
 target_link_libraries(c-to-json ${COMMON_LINK_LIBS})
-target_link_libraries(c-launch-params ${COMMON_LINK_LIBS})
 target_link_libraries(test-backends ${COMMON_LINK_LIBS})
 

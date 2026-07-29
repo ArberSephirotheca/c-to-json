@@ -1,9 +1,11 @@
 //===--- LaunchAnalysis.h - CUDA kernel-launch analysis ------------------===//
 //
-// Shared analysis for CUDA kernel-launch sites. Walks a TU and records
-// every triple-bracket and runtime-API launch in a structured form that
-// can be consumed by multiple emitters (cu-launch-params' string-shaped
-// JSON; c-to-json's AST-shaped LaunchParam nodes).
+// Analysis for CUDA kernel-launch sites. Walks a TU and records every
+// triple-bracket and runtime-API launch in a structured form, kept apart
+// from emission: c-to-json turns each record into an AST-shaped
+// LaunchParam node. It was written to serve two emitters -- the other was
+// c-launch-params, a string-shaped v1 JSON tool since deleted -- so the
+// split is wider than one consumer strictly needs.
 //
 //===----------------------------------------------------------------------===//
 

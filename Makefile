@@ -3,7 +3,7 @@ BUILD_DIR = build
 
 BUILD_SRC = $(BUILD_DIR)/CMakeCache.txt $(BUILD_DIR)/CMakeFiles
 
-SRC = CMakeLists.txt src/CMakeLists.txt src/CToJSON.cpp src/JSONNodeDumper.cpp src/JSONNodeDumper.h src/LaunchParams.cpp
+SRC = CMakeLists.txt src/CMakeLists.txt src/CToJSON.cpp src/JSONNodeDumper.cpp src/JSONNodeDumper.h src/LaunchAnalysis.cpp
 
 CMAKE = cmake
 
@@ -71,21 +71,16 @@ gitlab: gitlab-build gitlab-compile-16 gitlab-compile-17 gitlab-compile-19 gitla
 install: $(EXE)
 	mkdir -p $(BINDIR)
 	cp -a $(BUILD_DIR)/bin/c-to-json$(EXEEXT) $(BINDIR)/
-	cp -a $(BUILD_DIR)/bin/c-launch-params$(EXEEXT) $(BINDIR)/
 ifeq ($(EXEEXT),)
 	strip $(BINDIR)/c-to-json
-	strip $(BINDIR)/c-launch-params
 endif
 	cp -a src/cu-to-json $(BINDIR)/
-	cp -a src/cu-launch-params $(BINDIR)/
 	mkdir -p $(SHAREDIR)/c-to-json
 	cp -a dist-include/ $(SHAREDIR)/c-to-json/include
 
 uninstall:
 	rm -f $(BINDIR)/c-to-json$(EXEEXT)
 	rm -f $(BINDIR)/cu-to-json
-	rm -f $(BINDIR)/c-launch-params$(EXEEXT)
-	rm -f $(BINDIR)/cu-launch-params
 	rm -rf $(SHAREDIR)/c-to-json
 
 bdist:

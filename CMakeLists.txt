@@ -27,13 +27,13 @@ add_subdirectory(src)
 
 # Specify the location for installed binaries
 install(
-    TARGETS c-to-json c-launch-params
+    TARGETS c-to-json
     RUNTIME
     DESTINATION bin
 )
 
 install(
-    PROGRAMS src/cu-to-json src/cu-launch-params
+    PROGRAMS src/cu-to-json
     DESTINATION bin
 )
 

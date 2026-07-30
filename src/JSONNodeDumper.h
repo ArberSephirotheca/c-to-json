@@ -117,6 +117,28 @@ private:
   // exactly so existing JOS-based callers can be migrated piecewise.
   void writeQualType(llvm::StringRef Key, QualType QT, bool Desugar = true);
 
+  // Emits "canonicalType": <type> for a function declaration, beside the
+  // "type" its caller has already written.
+  //
+  // A consumer that reads several sources in one invocation identifies a
+  // function by (name, printed type): declaration ids are per-tree
+  // allocations, so a declaration reached through a shared header gets a
+  // fresh id in every input's tree and cannot tie a call in one file to a
+  // definition in another. The printed type as written is too fine-grained
+  // for that job. `void k(int *)` and `void k(int *__restrict__)`, or
+  // `void f(unsigned long)` and `void f(size_t)`, are one function each --
+  // clang joins them into a single redeclaration chain without a
+  // diagnostic -- yet they print differently. The canonical type is what
+  // clang's own comparison uses: it resolves typedefs and drops the
+  // top-level parameter qualifiers that function-type formation deletes,
+  // while keeping the qualifiers whose position makes them significant
+  // (`int *__restrict *` stays distinct from `int **`).
+  //
+  // Emitted unconditionally, and as a separate field rather than by
+  // canonicalising "type", because a consumer also reads the as-written
+  // parameter types for what they say beyond identity.
+  void writeCanonicalFunctionType(const FunctionDecl *FD);
+
   // Emits a "<Key>": { ... bare-decl-ref fields ... } attribute via the
   // abstract backend. Wraps writeBareDeclRef inside an attributeObject;
   // mirrors createBareDeclRef byte-for-byte for the JSON backend.

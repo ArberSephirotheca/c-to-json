@@ -282,6 +282,13 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
     OB.attribute("name", ND->getDeclName().getAsString());
   if (const auto *VD = dyn_cast<ValueDecl>(D))
     writeQualType("type", VD->getType());
+  if (const auto *FD = dyn_cast<FunctionDecl>(D))
+    writeCanonicalFunctionType(FD);
+}
+
+void JSONNodeDumper::writeCanonicalFunctionType(const FunctionDecl *FD) {
+  writeQualType("canonicalType", FD->getType().getCanonicalType(),
+                /*Desugar=*/false);
 }
 
 void JSONNodeDumper::writeQualType(llvm::StringRef Key, QualType QT,
@@ -1062,6 +1069,7 @@ void JSONNodeDumper::VisitFieldDecl(const FieldDecl *FD) {
 void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   VisitNamedDecl(FD);
   writeQualType("type", FD->getType());
+  writeCanonicalFunctionType(FD);
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());
 #if LLVM_VERSION_MAJOR >= 18

@@ -282,13 +282,65 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
     OB.attribute("name", ND->getDeclName().getAsString());
   if (const auto *VD = dyn_cast<ValueDecl>(D))
     writeQualType("type", VD->getType());
-  if (const auto *FD = dyn_cast<FunctionDecl>(D))
+  if (const auto *FD = dyn_cast<FunctionDecl>(D)) {
     writeCanonicalFunctionType(FD);
+    writeQualifier(FD);
+  }
 }
 
 void JSONNodeDumper::writeCanonicalFunctionType(const FunctionDecl *FD) {
   writeQualType("canonicalType", FD->getType().getCanonicalType(),
                 /*Desugar=*/false);
+}
+
+// One component of a qualified name, spelled as clang spells it in
+// NamedDecl::printNestedNameSpecifier. Kept deliberately in step with that
+// function so a consumer comparing our array against a name clang printed
+// elsewhere sees the same strings.
+static std::string qualifierComponent(const DeclContext *DC,
+                                      const PrintingPolicy &Policy) {
+  std::string S;
+  llvm::raw_string_ostream OS(S);
+  if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC)) {
+    OS << Spec->getName();
+    printTemplateArgumentList(
+        OS, Spec->getTemplateArgs().asArray(), Policy,
+        Spec->getSpecializedTemplate()->getTemplateParameters());
+  } else if (const auto *ND = dyn_cast<NamespaceDecl>(DC)) {
+    if (ND->isAnonymousNamespace())
+      OS << "(anonymous namespace)";
+    else
+      OS << *ND;
+  } else if (const auto *RD = dyn_cast<RecordDecl>(DC)) {
+    if (!RD->getIdentifier())
+      OS << "(anonymous " << RD->getKindName() << ')';
+    else
+      OS << *RD;
+  } else {
+    OS << *cast<NamedDecl>(DC);
+  }
+  return S;
+}
+
+void JSONNodeDumper::writeQualifier(const FunctionDecl *FD) {
+  const DeclContext *Ctx = FD->getDeclContext();
+  // A function declared in a function body, or a member of a local class,
+  // has no qualified name to speak of. printNestedNameSpecifier gives up
+  // here and so do we.
+  if (!Ctx || Ctx->isFunctionOrMethod())
+    return;
+
+  llvm::SmallVector<const DeclContext *, 8> Contexts;
+  for (; Ctx; Ctx = Ctx->getParent())
+    if (isa<NamedDecl>(Ctx))
+      Contexts.push_back(Ctx);
+  if (Contexts.empty())
+    return;
+
+  OB.attributeArrayN("qualifier", Contexts.size(), [&] {
+    for (const DeclContext *DC : llvm::reverse(Contexts))
+      OB.value(qualifierComponent(DC, PrintPolicy));
+  });
 }
 
 void JSONNodeDumper::writeQualType(llvm::StringRef Key, QualType QT,
@@ -1070,6 +1122,7 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   VisitNamedDecl(FD);
   writeQualType("type", FD->getType());
   writeCanonicalFunctionType(FD);
+  writeQualifier(FD);
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());
 #if LLVM_VERSION_MAJOR >= 18

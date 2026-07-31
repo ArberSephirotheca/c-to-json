@@ -208,6 +208,7 @@ __device__ __host__ float __sinf ( float  x );
 __host__ __device__ float sinf(float);
 __device__ float __cosf ( float  x );
 __device__ unsigned int __umulhi ( unsigned int  x, unsigned int  y );
+__device__ unsigned long long int __umul64hi ( unsigned long long int  x, unsigned long long int  y );
 __host__ __device__ float erff ( float  x );
 __device__ double atan2 ( double  y, double  x );
 __device__ void sincos ( double  x, double* sptr, double* cptr );

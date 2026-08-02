@@ -139,21 +139,41 @@ private:
   // parameter types for what they say beyond identity.
   void writeCanonicalFunctionType(const FunctionDecl *FD);
 
-  // Emits "qualifier": [<outermost>, ..., <innermost>] for a function
-  // declaration -- its enclosing named scopes. Omitted, rather than emitted
-  // empty, for a function at translation-unit scope, which is the common
-  // case; absence means the same thing as [].
+  // Which spelling of the enclosing scopes to write. They differ only on
+  // scopes that a type name cannot mention, and the two consumers want
+  // opposite answers there.
+  enum class ScopeSpelling {
+    // As NamedDecl::printNestedNameSpecifier spells them: every enclosing
+    // named scope. What a function wants, since a function is matched
+    // against other *declarations* of itself, and dropping a scope there
+    // would merge declarations the language keeps apart.
+    Name,
+    // As TypePrinter spells them when it prints the type: the scopes that
+    // have to be written to name the entity, and no others. What a record
+    // wants, since a record is found by matching this against the spelling
+    // of a type. Three scopes are dropped that Name keeps -- an anonymous
+    // namespace, an inline namespace redundant for the name, and anything
+    // outside an enclosing function -- because a type name mentions none of
+    // them, and a key that carries them matches nothing.
+    Type,
+  };
+
+  // Emits "qualifier": [<outermost>, ..., <innermost>] for a function or
+  // record declaration -- its enclosing named scopes. Omitted, rather than
+  // emitted empty, at translation-unit scope, which is the common case;
+  // absence means the same thing as [].
   //
-  // A consumer's other route to a function's namespaces is to descend the
+  // A consumer's other route to a declaration's namespaces is to descend the
   // dump appending each NamespaceDecl it passes through, which reads the
   // *lexical* nesting. C++ lets lexical and semantic scope differ: a
   // definition written out of line with a qualified name,
-  // `__global__ void N::k(int *)`, sits at the top level of the dump while
-  // belonging to N. The reconstruction credits it with no namespace, so it
-  // stops matching the declaration it defines, and a call to it is left
-  // with no visible body. Nothing else in the node records the difference:
-  // there is no parentDeclContextId, and `name` is deliberately left
-  // unqualified because consumers key on it.
+  // `__global__ void N::k(int *)` or `struct Outer::Inner { ... }`, sits at
+  // the top level of the dump while belonging to N, resp. Outer. The
+  // reconstruction credits it with no scope, so it stops matching the
+  // declaration it defines, and a call to it is left with no visible body.
+  // Nothing else in the node records the difference: there is no
+  // parentDeclContextId, and `name` is deliberately left unqualified because
+  // consumers key on it.
   //
   // Computed from the semantic DeclContext, so both spellings of a
   // definition agree -- that is the whole point of the field. A
@@ -164,8 +184,17 @@ private:
   // namespace reads "(anonymous namespace)" and a class template
   // specialisation carries its arguments -- without those, C<int>::f and
   // C<float>::f would collide, since they share a name and a canonical
-  // type.
-  void writeQualifier(const FunctionDecl *FD);
+  // type, as would the records Tpl<int>::Inner and Tpl<float>::Inner.
+  //
+  // Under ScopeSpelling::Type, joining the array with "::" and appending
+  // `name` reproduces the string clang prints for the record's type, for
+  // every record. That is what lets a consumer match a parameter of type
+  // `a::S` against the declaration of S in namespace a by comparing one
+  // string, rather than splitting a qualified spelling on "::" -- a split
+  // that breaks on the first template argument containing one. The property
+  // is asserted directly, over every shape in the fixture, by
+  // tests/records/test_record_qualifier.py.
+  void writeQualifier(const Decl *D, ScopeSpelling Spelling);
 
   // Emits a "<Key>": { ... bare-decl-ref fields ... } attribute via the
   // abstract backend. Wraps writeBareDeclRef inside an attributeObject;

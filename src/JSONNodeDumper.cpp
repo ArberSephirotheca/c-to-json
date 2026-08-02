@@ -304,7 +304,7 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
     writeQualType("type", VD->getType());
   if (const auto *FD = dyn_cast<FunctionDecl>(D)) {
     writeCanonicalFunctionType(FD);
-    writeQualifier(FD);
+    writeQualifier(FD, ScopeSpelling::Name);
   }
 }
 
@@ -342,18 +342,48 @@ static std::string qualifierComponent(const DeclContext *DC,
   return S;
 }
 
-void JSONNodeDumper::writeQualifier(const FunctionDecl *FD) {
-  const DeclContext *Ctx = FD->getDeclContext();
-  // A function declared in a function body, or a member of a local class,
-  // has no qualified name to speak of. printNestedNameSpecifier gives up
-  // here and so do we.
+void JSONNodeDumper::writeQualifier(const Decl *D, ScopeSpelling Spelling) {
+  const DeclContext *Ctx = D->getDeclContext();
+  // A declaration written directly in a function body has no qualified name
+  // to speak of. printNestedNameSpecifier gives up here and so do we.
   if (!Ctx || Ctx->isFunctionOrMethod())
     return;
 
+  // The name declared directly inside the context under consideration, which
+  // is what decides whether an inline namespace has to be written out. It
+  // advances only when a component is kept, exactly as TypePrinter carries
+  // NameInScope through the scopes it skips.
+  DeclarationName Inner;
+  if (const auto *ND = dyn_cast<NamedDecl>(D))
+    Inner = ND->getDeclName();
+
   llvm::SmallVector<const DeclContext *, 8> Contexts;
-  for (; Ctx; Ctx = Ctx->getParent())
-    if (isa<NamedDecl>(Ctx))
-      Contexts.push_back(Ctx);
+  for (; Ctx; Ctx = Ctx->getParent()) {
+    // A type name cannot reach out of a function body, so under Type the
+    // scopes outside one are not part of the spelling. Under Name they are:
+    // printNestedNameSpecifier tests only the immediate context, so a member
+    // of a local class keeps the enclosing function as a component.
+    if (Spelling == ScopeSpelling::Type && Ctx->isFunctionOrMethod())
+      break;
+
+    const auto *ND = dyn_cast<NamedDecl>(Ctx);
+    if (!ND)
+      continue;
+
+    // The two scopes a type name never mentions. An anonymous namespace has
+    // no spelling to mention, and an inline namespace is transparent unless
+    // the name is declared in more than one of them -- which is why the
+    // question is asked of the name rather than of the namespace alone.
+    if (Spelling == ScopeSpelling::Type)
+      if (const auto *NS = dyn_cast<NamespaceDecl>(Ctx))
+        if (NS->isAnonymousNamespace() ||
+            (NS->isInline() && Inner &&
+             NS->isRedundantInlineQualifierFor(Inner)))
+          continue;
+
+    Contexts.push_back(Ctx);
+    Inner = ND->getDeclName();
+  }
   if (Contexts.empty())
     return;
 
@@ -1142,7 +1172,7 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   VisitNamedDecl(FD);
   writeQualType("type", FD->getType());
   writeCanonicalFunctionType(FD);
-  writeQualifier(FD);
+  writeQualifier(FD, ScopeSpelling::Name);
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());
 #if LLVM_VERSION_MAJOR >= 18
@@ -1207,6 +1237,12 @@ void JSONNodeDumper::VisitRecordDecl(const RecordDecl *RD) {
   // fields is the only place that does not name them.
   if (std::string Name = anonTypedefName(RD); !Name.empty())
     OB.attribute("name", Name);
+  // A record's identity is its name and its enclosing scopes, and the name
+  // alone does not separate a::S from b::S, nor Outer::Inner from a top-level
+  // Inner. Every *use* of the type is already spelled with its scopes, since
+  // the printing policy does not suppress them; this is what puts the
+  // declaration in the same vocabulary.
+  writeQualifier(RD, ScopeSpelling::Type);
   attributeOnlyIfTrue("completeDefinition", RD->isCompleteDefinition());
 }
 void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {

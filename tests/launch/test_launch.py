@@ -339,3 +339,41 @@ def test_nttp_in_path_condition_is_well_formed():
         assert find_kind(lp["path_condition"], "CXXBoolLiteralExpr"), (
             "the guard's substituted bool value should be inlined"
         )
+
+
+def test_spliced_lambda_keeps_its_closure_class():
+    """A lambda spliced into a launch record carries the same closure
+    CXXRecordDecl the host function body's copy does.
+
+    The record reaches the dump only through the traverser's per-node
+    override, never through ``children()``. Splicing used to recurse over
+    ``children()`` alone, so the same LambdaExpr came out with the closure
+    class in one place and without it in the other, and a consumer reading
+    ``inner[0]`` as the closure record aborted on the spliced copy.
+    """
+    doc = run_c_to_json("lambda_arg.cu")
+
+    # Two lambdas written, each emitted twice: in its host function body,
+    # and spliced into the launch record.
+    lambdas = find_kind(doc, "LambdaExpr")
+    assert len(lambdas) == 4
+    for le in lambdas:
+        kinds = [c.get("kind") for c in le.get("inner", [])]
+        assert kinds[:1] == ["CXXRecordDecl"], kinds
+
+
+def test_lambda_reaches_the_launch_record_by_both_routes():
+    """The fixture covers both splice paths, so the test above is not
+    resting on whichever one happens to fire."""
+    doc = run_c_to_json("lambda_arg.cu")
+    bound, inline = find_launch_params(doc)
+
+    # Bound to a local: the argument is a DeclRefExpr, and the lambda
+    # arrives through the const-binding for `store`.
+    assert "store" in const_bindings_by_name(bound)
+    assert len(find_kind(bound["const_bindings"], "LambdaExpr")) == 1
+    assert find_kind(bound["args"], "LambdaExpr") == []
+
+    # Written at the call site: the lambda arrives through `args`.
+    assert const_bindings_by_name(inline) == {}
+    assert len(find_kind(inline["args"], "LambdaExpr")) == 1

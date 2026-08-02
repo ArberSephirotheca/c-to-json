@@ -120,15 +120,33 @@ struct LaunchRecord {
   };
   std::vector<PathConjunct> PathCondition;
 
-  // Const-local bindings reachable from this launch site. Each entry is a
-  // host-local `const`-qualified VarDecl with an initialiser that is in
-  // scope at the launch and is statically guaranteed not to change before
-  // the launch fires (`const` rules out reassignment; we additionally
-  // exclude vars whose address is taken anywhere in the host body, since
-  // a pointer cast could in principle defeat that). The set is populated
-  // by BFS: seeded from every DeclRef appearing in Grid / Block / Args /
-  // PathCondition, then extended by walking each binding's initialiser
-  // for further DeclRefs to const locals. Use sites are *not* rewritten —
+  // Stable bindings reachable from this launch site. Each entry pairs a
+  // VarDecl with an expression its value provably still equals when the
+  // launch fires. `const` is one way to establish that, not the only one;
+  // the name predates the other two. Three admissions, in the order the
+  // collector tries them:
+  //
+  //   * A file-scope `const` VarDecl with an initialiser. Stable for the
+  //     whole TU: `const` at namespace scope rules out further writes, and
+  //     defeating it needs a const-cast, which is UB.
+  //   * A host-local VarDecl with an initialiser. When it is `const` the
+  //     initialiser stands; when it is not, it stands only if no write to
+  //     the var reaches the launch — neither one between the declaration
+  //     and the launch in source order, nor one that comes later
+  //     textually but arrives again through a loop back-edge with the
+  //     launch inside the loop.
+  //   * A host-local VarDecl with no initialiser, bound instead to the
+  //     right-hand side of its one defining assignment, when that
+  //     assignment is the only write to the var, precedes the launch in
+  //     source order, and sits outside any loop.
+  //
+  // A var whose address is taken anywhere in the host body is excluded
+  // throughout: a pointer could write it out of sight of the scans above.
+  //
+  // The set is populated by BFS, seeded from every DeclRef appearing in
+  // Grid / Block / Args / PathCondition, then extended by walking each
+  // binding's own expression for further DeclRefs. Entries are sorted by
+  // declaration order for stable output. Use sites are *not* rewritten —
   // identifiers stay intact in their original slots; downstream consumers
   // pick up the equality `name == init` from this list.
   struct ConstBinding {

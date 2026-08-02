@@ -2647,6 +2647,22 @@ void JSONDumper::emitStmtAsIsInline(const Stmt *S) {
   NodeDumper.Visit(S);
   if (!S)
     return;
+
+  // The per-node override. Several nodes reach the dump only through it, and
+  // not through children(): a LambdaExpr's closure CXXRecordDecl, an
+  // InitListExpr's array filler, a BlockExpr's BlockDecl. Omitting this call
+  // is what made a lambda spliced into a launch argument or a const binding
+  // come out without its closure class, while the same LambdaExpr in the host
+  // function body carried one -- the same node, two shapes, one dump.
+  ConstStmtVisitor<JSONDumper>::Visit(S);
+
+  // Nodes whose override dumps their children itself; recursing here as well
+  // would emit them twice. The upstream list also names OpenACC and SYCL
+  // statements, left out because they postdate the LLVM versions this builds
+  // against and no expression splices to one.
+  if (isa<DeclStmt, GenericSelectionExpr, RequiresExpr>(S))
+    return;
+
   for (const Stmt *Sub : S->children())
     BaseTraverser::Visit(Sub);
 }

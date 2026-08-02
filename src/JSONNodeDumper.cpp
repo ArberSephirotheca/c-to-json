@@ -272,14 +272,34 @@ std::string JSONNodeDumper::createPointerRepresentation(const void *Ptr) {
 }
 
 
+// The name clang spells for an anonymous record that a typedef names, e.g.
+// `Buf` for `typedef struct { ... } Buf;`. Empty for every other declaration.
+//
+// Such a record has no DeclName, so the usual name path writes nothing, yet the
+// rest of the dump already calls it `Buf`: TagDecl::printName prefers the
+// typedef, which is what the record's implicit members and every spelling of
+// its type carry. Writing it makes the record's own node agree with them.
+static std::string anonTypedefName(const Decl *D) {
+  const auto *RD = dyn_cast<RecordDecl>(D);
+  if (!RD || RD->getDeclName())
+    return {};
+  if (const TypedefNameDecl *TND = RD->getTypedefNameForAnonDecl())
+    return TND->getNameAsString();
+  return {};
+}
+
 void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
   dumpId(D);
   if (!D)
     return;
 
   OB.attribute("kind", (llvm::Twine(D->getDeclKindName()) + "Decl").str());
-  if (const auto *ND = dyn_cast<NamedDecl>(D))
-    OB.attribute("name", ND->getDeclName().getAsString());
+  if (const auto *ND = dyn_cast<NamedDecl>(D)) {
+    // Mirrors VisitRecordDecl, so a bare reference to an anonymous typedef'd
+    // record reports the name its definition does rather than the empty string.
+    std::string Name = anonTypedefName(D);
+    OB.attribute("name", Name.empty() ? ND->getDeclName().getAsString() : Name);
+  }
   if (const auto *VD = dyn_cast<ValueDecl>(D))
     writeQualType("type", VD->getType());
   if (const auto *FD = dyn_cast<FunctionDecl>(D)) {
@@ -1181,6 +1201,12 @@ void JSONNodeDumper::VisitEnumConstantDecl(const EnumConstantDecl *ECD) {
 
 void JSONNodeDumper::VisitRecordDecl(const RecordDecl *RD) {
   VisitNamedDecl(RD);
+  // VisitNamedDecl writes nothing for a record whose tag is anonymous. When a
+  // typedef names it, write that name here: it is the one the dump already uses
+  // for this record everywhere else, and without it the node carrying the
+  // fields is the only place that does not name them.
+  if (std::string Name = anonTypedefName(RD); !Name.empty())
+    OB.attribute("name", Name);
   attributeOnlyIfTrue("completeDefinition", RD->isCompleteDefinition());
 }
 void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {

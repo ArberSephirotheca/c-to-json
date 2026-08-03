@@ -158,6 +158,25 @@ private:
     Type,
   };
 
+  // Emits "<Key>": [ {kind: TemplateArgument, argKind: ..., ...}, ... ] --
+  // one object per template argument, in the shape Visit(TemplateArgument)
+  // writes. Every producer of an argument list goes through here so the
+  // shape stays one shape.
+  //
+  // The list is the one clang resolved, not the one the source wrote: an
+  // argument left to its default is present, spelled out. That is the point
+  // of reading these rather than the printed form, where the same type
+  // reaches a consumer as both `Acc<float, 1, P, long>` and `Acc<float, 1,
+  // P>` depending on whether the fourth argument was written -- two strings
+  // that no amount of string handling makes equal, because neither carries
+  // the fact that `long` is the default. Here they are one list.
+  void writeTemplateArgs(ArrayRef<TemplateArgument> Args,
+                         StringRef Key = "templateArgs");
+
+  // Emits one entry of "qualifierParts": the component's own name, plus its
+  // template arguments when it is a class template specialisation.
+  void writeQualifierPart(const DeclContext *DC);
+
   // Emits "qualifier": [<outermost>, ..., <innermost>] for a function or
   // record declaration -- its enclosing named scopes. Omitted, rather than
   // emitted empty, at translation-unit scope, which is the common case;
@@ -194,6 +213,16 @@ private:
   // that breaks on the first template argument containing one. The property
   // is asserted directly, over every shape in the fixture, by
   // tests/records/test_record_qualifier.py.
+  //
+  // Emitted beside it, and only when it is, "qualifierParts" gives the same
+  // scopes structurally: same length, same order, one object per component,
+  // `{name}` or `{name, templateArgs}`. The printed array cannot be taken
+  // apart by a consumer that wants the template a component specialises,
+  // since cutting at the first `<` turns `Tpl<int>::In` into `Tpl`, a
+  // different type, and cutting correctly means matching brackets. Both are
+  // written because the printed spelling is the one that joins back into a
+  // type spelling, above; reading the structure is a choice, not a
+  // migration.
   void writeQualifier(const Decl *D, ScopeSpelling Spelling);
 
   // Emits a "<Key>": { ... bare-decl-ref fields ... } attribute via the
@@ -312,6 +341,8 @@ public:
   void VisitEnumConstantDecl(const EnumConstantDecl *ECD);
   void VisitRecordDecl(const RecordDecl *RD);
   void VisitCXXRecordDecl(const CXXRecordDecl *RD);
+  void VisitClassTemplateSpecializationDecl(
+      const ClassTemplateSpecializationDecl *SD);
   void VisitTemplateTypeParmDecl(const TemplateTypeParmDecl *D);
   void VisitNonTypeTemplateParmDecl(const NonTypeTemplateParmDecl *D);
   void VisitTemplateTemplateParmDecl(const TemplateTemplateParmDecl *D);

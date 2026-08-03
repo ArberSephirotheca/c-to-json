@@ -172,9 +172,34 @@ void JSONNodeDumper::Visit(const comments::Comment *C,
   InnerCommentVisitor::visit(C, FC);
 }
 
+// What kind of thing a template argument is, as a tag to switch on. Every
+// argument node calls itself a TemplateArgument, so without this the kind has
+// to be recovered from which of the sibling attributes happens to be present
+// -- a rule the consumer has to restate, and one that reads a `name` written
+// for a template argument as if it were the `name` of a declaration argument.
+static const char *templateArgKind(const TemplateArgument &TA) {
+  switch (TA.getKind()) {
+  case TemplateArgument::Null: return "null";
+  case TemplateArgument::Type: return "type";
+  case TemplateArgument::Declaration: return "declaration";
+  case TemplateArgument::NullPtr: return "nullPtr";
+  case TemplateArgument::Integral: return "integral";
+  case TemplateArgument::Template: return "template";
+  case TemplateArgument::TemplateExpansion: return "templateExpansion";
+  case TemplateArgument::Expression: return "expression";
+  case TemplateArgument::Pack: return "pack";
+#if LLVM_VERSION_MAJOR >= 18
+  case TemplateArgument::StructuralValue: return "structuralValue";
+#endif
+  }
+  return nullptr;
+}
+
 void JSONNodeDumper::Visit(const TemplateArgument &TA, SourceRange R,
                            const Decl *From, StringRef Label) {
   OB.attribute("kind", "TemplateArgument");
+  if (const char *K = templateArgKind(TA))
+    OB.attribute("argKind", K);
   if (R.isValid())
     OB.attributeObject("range", [R, this] { writeSourceRange(R); });
 
@@ -313,19 +338,15 @@ void JSONNodeDumper::writeCanonicalFunctionType(const FunctionDecl *FD) {
                 /*Desugar=*/false);
 }
 
-// One component of a qualified name, spelled as clang spells it in
-// NamedDecl::printNestedNameSpecifier. Kept deliberately in step with that
-// function so a consumer comparing our array against a name clang printed
-// elsewhere sees the same strings.
-static std::string qualifierComponent(const DeclContext *DC,
-                                      const PrintingPolicy &Policy) {
+// The name of one component of a qualified name, without the template
+// argument list a class template specialisation prints after it. This is the
+// part of the spelling that names an entity; qualifierComponent below adds the
+// arguments back.
+static std::string qualifierComponentName(const DeclContext *DC) {
   std::string S;
   llvm::raw_string_ostream OS(S);
   if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC)) {
     OS << Spec->getName();
-    printTemplateArgumentList(
-        OS, Spec->getTemplateArgs().asArray(), Policy,
-        Spec->getSpecializedTemplate()->getTemplateParameters());
   } else if (const auto *ND = dyn_cast<NamespaceDecl>(DC)) {
     if (ND->isAnonymousNamespace())
       OS << "(anonymous namespace)";
@@ -340,6 +361,39 @@ static std::string qualifierComponent(const DeclContext *DC,
     OS << *cast<NamedDecl>(DC);
   }
   return S;
+}
+
+// One component of a qualified name, spelled as clang spells it in
+// NamedDecl::printNestedNameSpecifier. Kept deliberately in step with that
+// function so a consumer comparing our array against a name clang printed
+// elsewhere sees the same strings.
+static std::string qualifierComponent(const DeclContext *DC,
+                                      const PrintingPolicy &Policy) {
+  std::string S = qualifierComponentName(DC);
+  if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC)) {
+    llvm::raw_string_ostream OS(S);
+    // Written with the parameter list, which is what makes an argument left
+    // to its default go unprinted -- see writeTemplateArgs, whose structured
+    // list keeps it.
+    printTemplateArgumentList(
+        OS, Spec->getTemplateArgs().asArray(), Policy,
+        Spec->getSpecializedTemplate()->getTemplateParameters());
+  }
+  return S;
+}
+
+void JSONNodeDumper::writeTemplateArgs(ArrayRef<TemplateArgument> Args,
+                                       StringRef Key) {
+  OB.attributeArrayN(Key, Args.size(), [&] {
+    for (const TemplateArgument &TA : Args)
+      OB.object([&TA, this] { Visit(TA); });
+  });
+}
+
+void JSONNodeDumper::writeQualifierPart(const DeclContext *DC) {
+  OB.attribute("name", qualifierComponentName(DC));
+  if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC))
+    writeTemplateArgs(Spec->getTemplateArgs().asArray());
 }
 
 void JSONNodeDumper::writeQualifier(const Decl *D, ScopeSpelling Spelling) {
@@ -390,6 +444,10 @@ void JSONNodeDumper::writeQualifier(const Decl *D, ScopeSpelling Spelling) {
   OB.attributeArrayN("qualifier", Contexts.size(), [&] {
     for (const DeclContext *DC : llvm::reverse(Contexts))
       OB.value(qualifierComponent(DC, PrintPolicy));
+  });
+  OB.attributeArrayN("qualifierParts", Contexts.size(), [&] {
+    for (const DeclContext *DC : llvm::reverse(Contexts))
+      OB.object([DC, this] { writeQualifierPart(DC); });
   });
 }
 
@@ -1195,10 +1253,7 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   // template and the argument values that produced it.
   if (const TemplateArgumentList *TAL =
           FD->getTemplateSpecializationArgs()) {
-    OB.attributeArrayN("templateArgs", TAL->size(), [TAL, this] {
-      for (const TemplateArgument &TA : TAL->asArray())
-        OB.object([&TA, this] { Visit(TA); });
-    });
+    writeTemplateArgs(TAL->asArray());
     const char *SK = nullptr;
     switch (FD->getTemplateSpecializationKind()) {
     case TSK_Undeclared: SK = "Undeclared"; break;
@@ -1259,6 +1314,24 @@ void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {
         writeCXXBaseSpecifierValue(Spec);
     });
   }
+}
+
+void JSONNodeDumper::VisitClassTemplateSpecializationDecl(
+    const ClassTemplateSpecializationDecl *SD) {
+  // ConstDeclVisitor dispatches on the most derived kind, so the record
+  // fields have to be written from here rather than being inherited.
+  VisitCXXRecordDecl(SD);
+  // What the specialisation was instantiated with. A FunctionDecl
+  // specialisation has carried this since it was added; a record's arguments
+  // were reachable only as the printed spelling in the `qualifier` of what it
+  // contains, i.e. not at all for the specialisation itself.
+  //
+  // Also reached by ClassTemplatePartialSpecializationDecl, which is a
+  // ClassTemplateSpecializationDecl and defines no visitor of its own. There
+  // the arguments are the pattern the partial specialisation matches, and a
+  // parameter inside it is canonical rather than named: `P<T *, T *>` reports
+  // two `type-parameter-0-0 *`, which is what clang stores.
+  writeTemplateArgs(SD->getTemplateArgs().asArray());
 }
 
 void JSONNodeDumper::VisitTemplateTypeParmDecl(const TemplateTypeParmDecl *D) {
@@ -2207,13 +2280,8 @@ void JSONDumper::emitLaunchParam(const cuda_launch::LaunchRecord &R,
 
   if (R.Kernel) {
     if (const TemplateArgumentList *TAL =
-            R.Kernel->getTemplateSpecializationArgs()) {
-      OB.attributeArrayN("template_args", TAL->size(), [&] {
-        for (unsigned I = 0, N = TAL->size(); I < N; ++I) {
-          OB.object([&] { NodeDumper.Visit(TAL->get(I)); });
-        }
-      });
-    }
+            R.Kernel->getTemplateSpecializationArgs())
+      NodeDumper.writeTemplateArgs(TAL->asArray(), "template_args");
   }
 
   emitDim3Slot("grid", R.Grid, Ctx);

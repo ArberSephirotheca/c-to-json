@@ -1676,6 +1676,21 @@ void JSONNodeDumper::VisitCompoundAssignOperator(
 void JSONNodeDumper::VisitMemberExpr(const MemberExpr *ME) {
   ValueDecl *VD = ME->getMemberDecl();
   OB.attribute("name", VD && VD->getDeclName() ? VD->getNameAsString() : "");
+  // The method a member call resolved to, in the shape a DeclRefExpr uses for
+  // the same job -- which is how an operator call already arrives, so
+  // `r.get(0)` and `r[1]` stop being two different problems.
+  //
+  // Written only for a member function, and not for a field: `name` and the
+  // receiver's type name a field between them, while they leave a member
+  // function under an overload set that overload resolution alone settles.
+  // Two declarations differing only in a trailing const are the ordinary
+  // case -- one per accessor, in any class offering a const and a non-const
+  // one -- and neither the call site nor the receiver's type carries the
+  // const, so nothing in the node reached the declaration. Both are here in
+  // the dump, told apart by their canonicalType (`float (long)` against
+  // `float (long) const`), which is what the reference carries.
+  if (isa_and_nonnull<FunctionDecl>(VD))
+    writeBareDeclRefAsAttribute("referencedDecl", VD);
 }
 #if LLVM_VERSION_MAJOR >= 18
 #define CXX_NEW_INITIALIZATION_STYLE_NONE CXXNewInitializationStyle::None

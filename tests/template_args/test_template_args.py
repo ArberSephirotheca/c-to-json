@@ -117,6 +117,18 @@ def sole_parm_type(doc, fn: str):
     return sole(list(parm_types(doc, fn).values()), f"parameter of {fn}")
 
 
+def instantiated_m(doc) -> dict:
+    """``Acc<float, 1, Res>::m``, the declaration rather than a call of it.
+
+    ``nodes`` drops the bare references a call to it leaves behind, which
+    repeat its name and qualifier; the qualifier drops the uninstantiated
+    pattern, whose own is ``["Acc"]``.
+    """
+    return sole([n for n in nodes(doc, "CXXMethodDecl", "m")
+                 if n.get("qualifier") == ["Acc<float, 1, Res>"]],
+                "method Acc<float, 1, Res>::m")
+
+
 def qualified(doc) -> list[dict]:
     return [n for n in walk(doc) if "qualifier" in n]
 
@@ -335,11 +347,7 @@ def test_the_two_spellings_of_one_type_do_not_compare_equal(doc):
 
 def test_the_printed_spelling_drops_an_argument_left_to_its_default(doc):
     """The qualifier prints what clang prints, three arguments of four."""
-    member = sole(
-        [n for n in by_qualifier(doc, ["Acc<float, 1, Res>"])
-         if n.get("name") == "m"],
-        "method Acc<...>::m",
-    )
+    member = instantiated_m(doc)
     assert member["qualifier"] == ["Acc<float, 1, Res>"]
 
 
@@ -350,11 +358,7 @@ def test_the_structured_arguments_keep_it(doc):
     list whichever way the type was written, so it is a key and the spelling
     is not.
     """
-    member = sole(
-        [n for n in by_qualifier(doc, ["Acc<float, 1, Res>"])
-         if n.get("name") == "m"],
-        "method Acc<...>::m",
-    )
+    member = instantiated_m(doc)
     args = sole(member["qualifierParts"], "component")["templateArgs"]
     assert len(args) == 4
     assert args[3] == {"kind": "TemplateArgument", "argKind": "type",

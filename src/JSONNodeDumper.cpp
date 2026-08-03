@@ -297,17 +297,42 @@ std::string JSONNodeDumper::createPointerRepresentation(const void *Ptr) {
 }
 
 
-// The name clang spells for an anonymous record that a typedef names, e.g.
-// `Buf` for `typedef struct { ... } Buf;`. Empty for every other declaration.
+// The name clang spells for a record whose tag is anonymous: `(lambda at
+// f.cu:4:17)` for a closure, `Buf` for `typedef struct { ... } Buf;`. Empty
+// for every other declaration, including an anonymous record that is neither.
 //
-// Such a record has no DeclName, so the usual name path writes nothing, yet the
-// rest of the dump already calls it `Buf`: TagDecl::printName prefers the
-// typedef, which is what the record's implicit members and every spelling of
-// its type carry. Writing it makes the record's own node agree with them.
-static std::string anonTypedefName(const Decl *D) {
+// Such a record has no DeclName, so the usual name path writes nothing, yet
+// the rest of the dump already says one of the above -- in every spelling of
+// its type, and in its implicit members where the language has them. Writing
+// it puts the record, its methods and the values of its type in one
+// vocabulary.
+//
+// For a closure that spelling is also the only thing that identifies it: two
+// lambdas written in one function share their kind, their enclosing scopes,
+// and, at one signature, their members' types, so nothing but the location
+// separates them. TagDecl::printName is what TypePrinter calls to write the
+// head of a record type, so the two agree by construction.
+//
+// A closure and nothing else, because for an unnamed struct they do not
+// agree: it can only be written elaborated, so its type reads `struct
+// (unnamed at f.c:11:1)` while printName gives `(unnamed struct at
+// f.c:11:1)`, and a name that does not match the spelling of the type is the
+// mismatch this is here to close. Before LLVM 16 the spelling lived in
+// TypePrinter rather than in printName; there a closure keeps the empty name
+// it has always had.
+static std::string anonRecordName(const Decl *D,
+                                  const PrintingPolicy &Policy) {
   const auto *RD = dyn_cast<RecordDecl>(D);
   if (!RD || RD->getDeclName())
     return {};
+#if LLVM_VERSION_MAJOR >= 16
+  if (const auto *CRD = dyn_cast<CXXRecordDecl>(RD); CRD && CRD->isLambda()) {
+    std::string S;
+    llvm::raw_string_ostream OS(S);
+    RD->printName(OS, Policy);
+    return S;
+  }
+#endif
   if (const TypedefNameDecl *TND = RD->getTypedefNameForAnonDecl())
     return TND->getNameAsString();
   return {};
@@ -320,9 +345,10 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
 
   OB.attribute("kind", (llvm::Twine(D->getDeclKindName()) + "Decl").str());
   if (const auto *ND = dyn_cast<NamedDecl>(D)) {
-    // Mirrors VisitRecordDecl, so a bare reference to an anonymous typedef'd
-    // record reports the name its definition does rather than the empty string.
-    std::string Name = anonTypedefName(D);
+    // Mirrors VisitRecordDecl, so a bare reference to a record with an
+    // anonymous tag reports the name its definition does rather than the
+    // empty string.
+    std::string Name = anonRecordName(D, PrintPolicy);
     OB.attribute("name", Name.empty() ? ND->getDeclName().getAsString() : Name);
   }
   if (const auto *VD = dyn_cast<ValueDecl>(D))
@@ -342,7 +368,8 @@ void JSONNodeDumper::writeCanonicalFunctionType(const FunctionDecl *FD) {
 // argument list a class template specialisation prints after it. This is the
 // part of the spelling that names an entity; qualifierComponent below adds the
 // arguments back.
-static std::string qualifierComponentName(const DeclContext *DC) {
+static std::string qualifierComponentName(const DeclContext *DC,
+                                          const PrintingPolicy &Policy) {
   std::string S;
   llvm::raw_string_ostream OS(S);
   if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC)) {
@@ -353,7 +380,18 @@ static std::string qualifierComponentName(const DeclContext *DC) {
     else
       OS << *ND;
   } else if (const auto *RD = dyn_cast<RecordDecl>(DC)) {
-    if (!RD->getIdentifier())
+    // A closure, and a record a typedef names, are spelled the way their type
+    // is spelled rather than as printNestedNameSpecifier's `(anonymous
+    // class)`. That string names no particular class: two lambdas written in
+    // one function produce two closures that share it, and share their
+    // canonical type as well, so their operator() declarations were
+    // indistinguishable -- while the types of their values already differed,
+    // each carrying the location it was written at. This puts the declaration
+    // side in the same words. Anything else anonymous keeps
+    // printNestedNameSpecifier's spelling, which is what its type says too.
+    if (std::string Anon = anonRecordName(RD, Policy); !Anon.empty())
+      OS << Anon;
+    else if (!RD->getIdentifier())
       OS << "(anonymous " << RD->getKindName() << ')';
     else
       OS << *RD;
@@ -369,7 +407,7 @@ static std::string qualifierComponentName(const DeclContext *DC) {
 // elsewhere sees the same strings.
 static std::string qualifierComponent(const DeclContext *DC,
                                       const PrintingPolicy &Policy) {
-  std::string S = qualifierComponentName(DC);
+  std::string S = qualifierComponentName(DC, Policy);
   if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC)) {
     llvm::raw_string_ostream OS(S);
     // Written with the parameter list, which is what makes an argument left
@@ -391,7 +429,7 @@ void JSONNodeDumper::writeTemplateArgs(ArrayRef<TemplateArgument> Args,
 }
 
 void JSONNodeDumper::writeQualifierPart(const DeclContext *DC) {
-  OB.attribute("name", qualifierComponentName(DC));
+  OB.attribute("name", qualifierComponentName(DC, PrintPolicy));
   if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(DC))
     writeTemplateArgs(Spec->getTemplateArgs().asArray());
 }
@@ -1327,7 +1365,7 @@ void JSONNodeDumper::VisitRecordDecl(const RecordDecl *RD) {
   // typedef names it, write that name here: it is the one the dump already uses
   // for this record everywhere else, and without it the node carrying the
   // fields is the only place that does not name them.
-  if (std::string Name = anonTypedefName(RD); !Name.empty())
+  if (std::string Name = anonRecordName(RD, PrintPolicy); !Name.empty())
     OB.attribute("name", Name);
   // A record's identity is its name and its enclosing scopes, and the name
   // alone does not separate a::S from b::S, nor Outer::Inner from a top-level

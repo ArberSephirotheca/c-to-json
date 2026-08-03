@@ -111,10 +111,43 @@ private:
       OB.attribute(Key, Value);
   }
 
+  // A type's output form, computed once so the spelling is printed once.
+  // `Spelling` is what the type prints as. `Desugared` is what it prints as
+  // with its sugar resolved, empty when that was not asked for or does not
+  // differ. `Spec` is the class template specialisation the type names, null
+  // when it names none.
+  struct TypeParts {
+    std::string Spelling;
+    std::string Desugared;
+    const ClassTemplateSpecializationDecl *Spec = nullptr;
+    // A type with nothing to say beyond its spelling is written as a bare
+    // string, which is the common case and stays what it always was.
+    bool needsObject() const { return !Desugared.empty() || Spec; }
+  };
+  TypeParts splitType(QualType QT, bool Desugar);
+  void writeTypeParts(const TypeParts &P);
+
   // Emits a "<Key>": <type> attribute via the abstract backend. Common case
-  // (no desugared form) is a flat string; otherwise emits a nested object
-  // with qualType / desugaredQualType. Mirrors createQualType semantics
-  // exactly so existing JOS-based callers can be migrated piecewise.
+  // (nothing beyond the spelling) is a flat string; otherwise a nested
+  // object.
+  //
+  // Beside `qualType` and `desugaredQualType`, a type that *names* a class
+  // template specialisation -- is one, up to cv-qualifiers, rather than
+  // points at one -- carries that specialisation's key in the fields its
+  // declaration node uses: `name`, `qualifier` / `qualifierParts`, and
+  // `templateArgs`. So the type of a variable and the record that declares
+  // its members are compared as they stand, with neither side printed. The
+  // printed forms cannot do this on their own: the specialisation reports
+  // four arguments with the defaulted one filled in while the type prints
+  // three with it elided, and an alias template puts a third name on the
+  // same type.
+  //
+  // Gated on Desugar, which reads as "report what this type resolves to":
+  // both the desugared spelling and the specialisation are that. The callers
+  // that pass false want the type exactly as spelled -- a type node's own
+  // `type`, where the node's `decl` child already points at the
+  // specialisation, and `canonicalType`, which consumers compare as a
+  // string.
   void writeQualType(llvm::StringRef Key, QualType QT, bool Desugar = true);
 
   // Emits "canonicalType": <type> for a function declaration, beside the

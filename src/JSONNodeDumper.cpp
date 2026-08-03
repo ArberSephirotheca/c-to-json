@@ -451,23 +451,63 @@ void JSONNodeDumper::writeQualifier(const Decl *D, ScopeSpelling Spelling) {
   });
 }
 
-void JSONNodeDumper::writeQualType(llvm::StringRef Key, QualType QT,
-                                   bool Desugar) {
+// The class template specialisation a type names, with every layer of sugar
+// resolved: a typedef and an alias template each stand for what they expand
+// to, which is the resolution desugaredQualType already reports, so
+// PackedTensorAccessor64<float, 1, Res> and
+// GenericPackedTensorAccessor<float, 1, Res, long> arrive as one
+// specialisation and yield one list.
+//
+// Null unless the type *is* that specialisation, up to cv-qualifiers. A
+// pointer to one, or an array of one, names none: arguments written beside
+// `Acc<float, 1, Res> *` would describe something other than the type spelled
+// there, with nothing in the object to say which. Null too for a dependent
+// `Acc<T, 1, P>` inside a template pattern, where no specialisation exists yet
+// and there is no resolved list to report.
+static const ClassTemplateSpecializationDecl *
+specializationNamedBy(QualType QT) {
+  if (QT.isNull())
+    return nullptr;
+  return dyn_cast_or_null<ClassTemplateSpecializationDecl>(
+      QT->getAsCXXRecordDecl());
+}
+
+JSONNodeDumper::TypeParts JSONNodeDumper::splitType(QualType QT,
+                                                    bool Desugar) {
+  TypeParts P;
   SplitQualType SQT = QT.split();
-  std::string QTStr = QualType::getAsString(SQT, PrintPolicy);
+  P.Spelling = QualType::getAsString(SQT, PrintPolicy);
 
   if (Desugar && !QT.isNull()) {
     SplitQualType DSQT = QT.getSplitDesugaredType();
-    if (DSQT != SQT) {
-      OB.attributeObject(Key, [&] {
-        OB.attribute("qualType", QTStr);
-        OB.attribute("desugaredQualType",
-                     QualType::getAsString(DSQT, PrintPolicy));
-      });
-      return;
-    }
+    if (DSQT != SQT)
+      P.Desugared = QualType::getAsString(DSQT, PrintPolicy);
+    P.Spec = specializationNamedBy(QT);
   }
-  OB.attribute(Key, QTStr);
+  return P;
+}
+
+void JSONNodeDumper::writeTypeParts(const TypeParts &P) {
+  OB.attribute("qualType", P.Spelling);
+  if (!P.Desugared.empty())
+    OB.attribute("desugaredQualType", P.Desugared);
+  if (P.Spec) {
+    // The specialisation's own key, in the fields its declaration node uses
+    // for it: the two are compared as they stand, neither side printed.
+    OB.attribute("name", P.Spec->getName());
+    writeQualifier(P.Spec, ScopeSpelling::Type);
+    writeTemplateArgs(P.Spec->getTemplateArgs().asArray());
+  }
+}
+
+void JSONNodeDumper::writeQualType(llvm::StringRef Key, QualType QT,
+                                   bool Desugar) {
+  TypeParts P = splitType(QT, Desugar);
+  if (!P.needsObject()) {
+    OB.attribute(Key, P.Spelling);
+    return;
+  }
+  OB.attributeObject(Key, [&] { writeTypeParts(P); });
 }
 
 void JSONNodeDumper::writeBareDeclRefAsAttribute(llvm::StringRef Key,
@@ -476,21 +516,12 @@ void JSONNodeDumper::writeBareDeclRefAsAttribute(llvm::StringRef Key,
 }
 
 void JSONNodeDumper::writeQualTypeValue(QualType QT, bool Desugar) {
-  SplitQualType SQT = QT.split();
-  std::string QTStr = QualType::getAsString(SQT, PrintPolicy);
-
-  if (Desugar && !QT.isNull()) {
-    SplitQualType DSQT = QT.getSplitDesugaredType();
-    if (DSQT != SQT) {
-      OB.object([&] {
-        OB.attribute("qualType", QTStr);
-        OB.attribute("desugaredQualType",
-                     QualType::getAsString(DSQT, PrintPolicy));
-      });
-      return;
-    }
+  TypeParts P = splitType(QT, Desugar);
+  if (!P.needsObject()) {
+    OB.value(P.Spelling);
+    return;
   }
-  OB.value(QTStr);
+  OB.object([&] { writeTypeParts(P); });
 }
 
 void JSONNodeDumper::writeBareDeclRefValue(const Decl *D) {
@@ -1230,6 +1261,12 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   VisitNamedDecl(FD);
   writeQualType("type", FD->getType());
   writeCanonicalFunctionType(FD);
+  // The return type on its own. A parameter, a field and a variable each have
+  // a `type` of their own to carry what the type resolves to; a return type
+  // was written only inside the function type, where it is a substring a
+  // consumer would have to find -- and the one place the structure could not
+  // reach. ObjCMethodDecl has spelled it `returnType` all along.
+  writeQualType("returnType", FD->getReturnType());
   writeQualifier(FD, ScopeSpelling::Name);
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());

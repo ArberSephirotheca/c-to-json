@@ -28,6 +28,16 @@ list with the defaults filled in, so the structured arguments are one list for
 both spellings -- asserted below, against a fixture that writes the type both
 ways.
 
+The same list reaches a *type* that names a specialization -- the type of a
+parameter, a field, a variable, a return. It carries the specialisation's key
+in the fields its declaration node uses, ``name`` / ``qualifier`` /
+``qualifierParts`` / ``templateArgs``, so the two are compared as they stand
+with neither side printed. Sugar is resolved first, the way
+``desugaredQualType`` already does, so a typedef and an alias template give
+the list of what they expand to. A pointer to a specialisation names none,
+and neither does a dependent type inside a template pattern. A return type
+had no field of its own to carry any of this and now has one, ``returnType``.
+
 The printed ``qualifier`` is untouched and still written beside the structured
 form, so reading the structure is a choice and not a migration.
 """
@@ -84,6 +94,27 @@ def nodes(doc, kind: str, name: str | None = None) -> list[dict]:
 def sole(found: list[dict], what: str) -> dict:
     assert len(found) == 1, f"expected one {what}, got {len(found)}"
     return found[0]
+
+
+# The fields a specialisation is keyed on, wherever it appears: on its own
+# declaration node, and on a type that names it. Both sides carry the same
+# ones, so the key is taken as it stands rather than assembled.
+KEY = ("name", "qualifier", "qualifierParts", "templateArgs")
+
+
+def key(n: dict) -> dict:
+    return {k: n[k] for k in KEY if k in n}
+
+
+def parm_types(doc, fn: str) -> dict:
+    """The type of each parameter of ``fn``, by parameter name."""
+    f = sole(nodes(doc, "FunctionDecl", fn), f"function {fn}")
+    return {p["name"]: p["type"] for p in f.get("inner", [])
+            if p.get("kind") == "ParmVarDecl"}
+
+
+def sole_parm_type(doc, fn: str):
+    return sole(list(parm_types(doc, fn).values()), f"parameter of {fn}")
 
 
 def qualified(doc) -> list[dict]:
@@ -331,6 +362,110 @@ def test_the_structured_arguments_keep_it(doc):
     # The specialisation itself says the same thing, so a consumer that
     # resolves either spelling to the declaration gets the one list.
     assert specialization(doc, "Acc")["templateArgs"] == args
+
+
+# --------------------------------------------------------------------------
+# The same list on a type, not only on a declaration
+# --------------------------------------------------------------------------
+
+
+def test_a_type_that_names_a_specialization_carries_its_arguments(doc):
+    """A parameter of a template type says which specialisation it is."""
+    ty = sole_parm_type(doc, "by_elided")
+    assert ty["name"] == "Acc"
+    assert [a["argKind"] for a in ty["templateArgs"]] == \
+           ["type", "integral", "template", "type"]
+
+
+def test_the_type_and_the_declaration_key_identically(doc):
+    """The whole point: the two sides are compared as they stand.
+
+    The type of a variable and the record that declares its members carry
+    the same fields with the same contents, so neither has to be printed to
+    be matched against the other.
+    """
+    assert key(sole_parm_type(doc, "by_elided")) == \
+           key(specialization(doc, "Acc"))
+
+
+def test_four_spellings_of_one_type_yield_one_list(doc):
+    """Written, elided, through a typedef, through an alias template.
+
+    Four printed spellings, no two of which compare equal -- an alias
+    template puts a third name on the type, and whether the defaulted
+    argument was written survives into the rest. One structured key.
+    """
+    tys = [sole_parm_type(doc, f)
+           for f in ("by_alias", "by_written", "by_elided", "by_typedef")]
+    assert [t["qualType"] for t in tys] == [
+        "Alias<float, 1, Res>",
+        "Acc<float, 1, Res, long>",
+        "Acc<float, 1, Res>",
+        "Elided",
+    ]
+    assert len({t["qualType"] for t in tys}) == 4, "four spellings"
+    assert all(key(t) == key(tys[0]) for t in tys), "one list"
+    assert len(tys[0]["templateArgs"]) == 4, "the default filled in"
+
+
+def test_the_scopes_come_with_it(doc):
+    """A specialisation in a namespace: the type carries the scopes its
+    declaration carries, in the same two fields."""
+    ty = sole_parm_type(doc, "by_scoped")
+    assert ty["qualifier"] == ["ns"]
+    assert ty["qualifierParts"] == [{"name": "ns"}]
+    assert key(ty) == key(specialization(doc, "Q"))
+
+
+def test_a_field_and_a_variable_carry_it(doc):
+    """The other places a type appears, keyed the same way."""
+    field = sole([n for n in walk(doc)
+                  if n.get("kind") == "FieldDecl"
+                  and n.get("name") == "Holder_h"], "field Holder::Holder_h")
+    local = sole([n for n in walk(doc)
+                  if n.get("kind") == "VarDecl" and n.get("name") == "v"
+                  and "range" in n], "local v")
+    spec = key(specialization(doc, "Acc"))
+    assert key(field["type"]) == spec
+    assert key(local["type"]) == spec
+
+
+def test_the_return_type_is_written_on_its_own(doc):
+    """It was the one place the structure could not reach.
+
+    A return type used to appear only inside the printed function type,
+    where it is a substring; ``returnType`` gives it a type of its own, and
+    with it everything a type carries.
+    """
+    fn = sole(nodes(doc, "FunctionDecl", "returns_one"), "returns_one")
+    assert fn["type"] == "Acc<float, 1, Res> ()", "unchanged"
+    assert key(fn["returnType"]) == key(specialization(doc, "Acc"))
+    assert sole(nodes(doc, "FunctionDecl", "by_elided"),
+                "by_elided")["returnType"] == "void"
+
+
+def test_a_pointer_to_one_names_none(doc):
+    """The type spelled there is the pointer.
+
+    Arguments written beside ``Acc<float, 1, Res> *`` would describe
+    something other than the type, with nothing in the object to say which.
+    """
+    assert sole_parm_type(doc, "by_pointer") == "Acc<float, 1, Res> *"
+
+
+def test_a_dependent_type_names_none(doc):
+    """Inside a template pattern no specialisation exists yet.
+
+    There is no resolved argument list to report, so nothing is reported --
+    rather than the written arguments, which would be a different thing
+    under the same name.
+    """
+    assert sole_parm_type(doc, "dependent") == "Acc<T, 1, Res>"
+
+
+def test_a_type_that_names_nothing_is_still_a_bare_string(doc):
+    """The common case is untouched: no object, no keys, one string."""
+    assert parm_types(doc, "use_fn") == {"p": "int *"}
 
 
 # --------------------------------------------------------------------------

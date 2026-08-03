@@ -20,6 +20,37 @@ using Elided = Acc<float, 1, Res>;
 void use_written(Written *a) { a->m(1); }
 void use_elided(Elided *b) { b->m(2); }
 
+/* The same specialisation reached by a value parameter under four
+ * spellings -- through an alias template, written, elided, and through a
+ * typedef. A pointer to it beside them, which names no specialisation: the
+ * type spelled there is the pointer. */
+template <class T, int N, template <class> class P>
+using Alias = Acc<T, N, P, long>;
+void by_alias(Alias<float, 1, Res> a) { a.m(1); }
+void by_written(Acc<float, 1, Res, long> b) { b.m(1); }
+void by_elided(Acc<float, 1, Res> c) { c.m(1); }
+void by_typedef(Elided d) { d.m(1); }
+void by_pointer(Acc<float, 1, Res> *e) { e->m(1); }
+
+/* The other places a type appears: a field, a variable, a return. */
+struct Holder { Acc<float, 1, Res> Holder_h; };
+Acc<float, 1, Res> returns_one();
+void has_local() {
+  Acc<float, 1, Res> v;
+  (void)v;
+}
+
+/* A specialisation in a namespace, so the type carries the scopes its
+ * declaration carries. */
+namespace ns {
+template <class T> struct Q { T *ns_Q; };
+}
+void by_scoped(ns::Q<int> f) { f.ns_Q[0] = 1; }
+
+/* Inside a template pattern the type is dependent: no specialisation
+ * exists to report, and nothing is written. */
+template <class T> void dependent(Acc<T, 1, Res> p);
+
 /* Two instantiations of one member class: they share every name they
  * contain, so the arguments are the only thing keeping them apart. A
  * component carrying arguments is followed by one that carries none, which

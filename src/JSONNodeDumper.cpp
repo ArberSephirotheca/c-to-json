@@ -15,6 +15,7 @@
 #include "clang/Basic/SourceManager.h"
 #include "JSONNodeDumper.h"
 #include "clang/AST/ParentMapContext.h"
+#include "clang/AST/RecordLayout.h"
 #include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/StringSwitch.h"
@@ -1286,9 +1287,43 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   }
 }
 
+// The layout clang computed for a record, or null where there is none to ask
+// for. Asking anyway is an error rather than a zero: getASTRecordLayout
+// asserts on a declaration it cannot lay out, and in a release build lays out
+// something meaningless instead.
+//
+// Three shapes have no layout. A forward declaration has no fields to place.
+// A class template's pattern cannot be laid out at all -- the padding and the
+// offsets follow the arguments, and two specialisations of one template
+// differ in both -- and neither can anything written inside one, which is the
+// same fact one scope down; isDependentContext covers both, and each
+// specialisation is a record of its own that carries its own numbers. An
+// invalid declaration is one clang gave up on.
+static const ASTRecordLayout *recordLayout(const RecordDecl *RD) {
+  if (!RD || !RD->isCompleteDefinition() || RD->isInvalidDecl() ||
+      RD->isDependentContext())
+    return nullptr;
+  return &RD->getASTContext().getASTRecordLayout(RD);
+}
+
 void JSONNodeDumper::VisitFieldDecl(const FieldDecl *FD) {
   VisitNamedDecl(FD);
   writeQualType("type", FD->getType());
+  // Where the field lands, which the types of the fields before it do not
+  // give: the padding between them is the target ABI's to decide, so a
+  // consumer reading one buffer through more than one type cannot recover it
+  // from the dump. In bits, so that a bit-field has an offset at all --
+  // `unsigned lo : 3; unsigned hi : 5;` sit at 0 and 3 inside one byte -- and
+  // a consumer that wants bytes divides by eight. The record's own size and
+  // align are whole bytes in every case and are written as such.
+  //
+  // dyn_cast rather than FieldDecl::getParent, which insists the context is a
+  // RecordDecl: an ObjCIvarDecl is a FieldDecl declared in an interface, and
+  // reaches this function if its own visitor ever stops covering it.
+  if (const auto *RD = dyn_cast<RecordDecl>(FD->getDeclContext()))
+    if (const ASTRecordLayout *L = recordLayout(RD))
+      OB.attribute("offsetBits",
+                   static_cast<int64_t>(L->getFieldOffset(FD->getFieldIndex())));
   attributeOnlyIfTrue("mutable", FD->isMutable());
   attributeOnlyIfTrue("modulePrivate", FD->isModulePrivate());
   attributeOnlyIfTrue("isBitfield", FD->isBitField());
@@ -1374,6 +1409,11 @@ void JSONNodeDumper::VisitRecordDecl(const RecordDecl *RD) {
   // declaration in the same vocabulary.
   writeQualifier(RD, ScopeSpelling::Type);
   attributeOnlyIfTrue("completeDefinition", RD->isCompleteDefinition());
+  if (const ASTRecordLayout *L = recordLayout(RD)) {
+    OB.attribute("size", static_cast<int64_t>(L->getSize().getQuantity()));
+    OB.attribute("align",
+                 static_cast<int64_t>(L->getAlignment().getQuantity()));
+  }
 }
 void JSONNodeDumper::VisitCXXRecordDecl(const CXXRecordDecl *RD) {
   VisitRecordDecl(RD);

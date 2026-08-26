@@ -593,6 +593,17 @@ public:
     writeTemplateDecl(VTD, false);
   }
 
+#if LLVM_VERSION_MAJOR < 19
+  // clang's traverser grew this arm in 19; before that a CXXDefaultArgExpr is
+  // a leaf. The argument a call actually passes then never reaches the dump --
+  // `dim3 block(n)` leaves y and z with nothing under them -- and a consumer
+  // reading the call reads an expression it cannot evaluate. Upstream's body,
+  // so 19 and later stay on clang's own.
+  void VisitCXXDefaultArgExpr(const CXXDefaultArgExpr *Node) {
+    Visit(Node->getExpr());
+  }
+#endif
+
 private:
   using BaseTraverser = ASTNodeTraverser<JSONDumper, JSONNodeDumper>;
 

@@ -101,6 +101,12 @@ void JSONNodeDumper::Visit(const Stmt *S) {
 
 void JSONNodeDumper::Visit(const Type *T) {
   dumpId(T);
+  // A null type reaches here from the traverser: VisitUsingShadowDecl hands it
+  // TypeDecl::getTypeForDecl(), which is null for a typedef whose TypedefType
+  // was never built -- `using ::intmax_t;` in the bundled <cstdint>, say. Every
+  // accessor below would dereference it. Upstream's dumper guards the same way.
+  if (!T)
+    return;
   OB.attribute("kind", (llvm::Twine(T->getTypeClassName()) + "Type").str());
   writeQualType("type", QualType(T, 0), /*Desugar*/ false);
   attributeOnlyIfTrue("isDependent", T->isDependentType());

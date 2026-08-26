@@ -1862,7 +1862,10 @@ struct cudaPitched {
 };
 typedef struct cudaPitched cudaPitchedPtr;
 extern __host__ cudaError_t cudaMemset (void* devPtr, int  value, size_t count);
-__device__ int printf(const char* format, ...);
+/* extern "C" is load-bearing: clang <= 20 rejects a variadic __device__
+ * function outright ("CUDA device code does not support variadic
+ * functions") and exempts only a non-defining extern "C" printf. */
+extern "C" __device__ int printf(const char* format, ...);
 
 struct cudaArray{};
 typedef cudaArray * cudaArray_t;

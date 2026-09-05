@@ -26,11 +26,30 @@ add_subdirectory(src)
 
 
 # Specify the location for installed binaries
-install(
-    TARGETS c-to-json
-    RUNTIME
-    DESTINATION bin
-)
+if(EMSCRIPTEN)
+    # The "executable" is a .js loader plus a sidecar .wasm (and, for the web
+    # build, a .data with the preloaded headers); install(TARGETS) only knows
+    # about the first. The clang resource directory has to travel with them --
+    # unlike a native install, nothing else on the machine provides it.
+    install(
+        FILES
+            ${CMAKE_BINARY_DIR}/bin/c-to-json.js
+            ${CMAKE_BINARY_DIR}/bin/c-to-json.wasm
+        DESTINATION bin
+    )
+    if(CTJ_WASM_ENV STREQUAL "node")
+        install(PROGRAMS ${CMAKE_BINARY_DIR}/bin/c-to-json DESTINATION bin)
+        install(DIRECTORY ${CMAKE_BINARY_DIR}/lib/clang DESTINATION lib)
+    else()
+        install(FILES ${CMAKE_BINARY_DIR}/bin/c-to-json.data DESTINATION bin)
+    endif()
+else()
+    install(
+        TARGETS c-to-json
+        RUNTIME
+        DESTINATION bin
+    )
+endif()
 
 install(
     PROGRAMS src/cu-to-json

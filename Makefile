@@ -41,6 +41,27 @@ $(EXE): init $(SRC)
 test: $(EXE)
 	uv run pytest
 
+# Cross-compile to WebAssembly (Emscripten). Unlike the native build this
+# needs a wasm-compiled clang frontend, which scripts/build-wasm.sh fetches
+# and builds under ~/.cache/c-to-json-wasm the first time -- an hour or so.
+# Afterwards only build-wasm/ is rebuilt.
+WASM_DIR = build-wasm
+WASM_EXE = $(WASM_DIR)/bin/c-to-json.js
+
+wasm:
+	scripts/build-wasm.sh all
+
+# Relink just this project against an already-built wasm frontend.
+wasm-ctj:
+	scripts/build-wasm.sh ctj
+
+# The project's own test suite, run against the wasm binary.
+wasm-test: $(WASM_EXE)
+	scripts/wasm-check.sh
+
+wasm-clean:
+	rm -rf $(WASM_DIR)
+
 gitlab-build:
 	 gitlab-runner exec docker build --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
 
@@ -98,4 +119,4 @@ clean:
 	rm -f c-to-json
 	rm -rf build
 
-.PHONY: init all bindist install uninstall clean
+.PHONY: init all bindist install uninstall clean wasm wasm-ctj wasm-test wasm-clean

@@ -20,6 +20,28 @@ $ make bdist # generates the binary distribution
 $ ls build/c-to-json-bin.tar.bz2 # should generate a c-to-json.tar.bz2
 ```
 
+# WebAssembly
+
+`c-to-json` also cross-compiles to WebAssembly with Emscripten. This is a
+bigger job than the native build: the tool embeds clang's whole frontend, and
+distro packages only ship native archives, so the frontend is compiled from
+source once and cached under `~/.cache/c-to-json-wasm`.
+
+```bash
+$ make wasm       # fetch LLVM, build host tablegens, frontend, then link
+$ make wasm-test  # run the test suite against the wasm build
+$ build-wasm/bin/c-to-json foo.c --
+```
+
+Needs an activated `emsdk` (set `EMSDK=` if it is not at `~/Work/emsdk`) plus
+`cmake` and `ninja`. Run time is dominated by how fast the host's V8 compiles
+the 30MB module, so point `$NODE` at a current node if the one on `PATH` is
+old.
+
+`CTJ_WASM_ENV=web` builds a browser module instead of a node CLI: it exports
+`createCToJSON`, is driven through `callMain()`, and carries clang's headers
+and `dist-include/` preloaded into MEMFS.
+
 # Installation
 
 Installing is done by running

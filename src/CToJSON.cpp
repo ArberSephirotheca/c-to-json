@@ -14,6 +14,13 @@
 // Declares llvm::cl::extrahelp.
 #include "llvm/Support/CommandLine.h"
 
+#ifdef __EMSCRIPTEN__
+#include "clang/Basic/Version.h"
+#include "clang/Tooling/ArgumentsAdjusters.h"
+#include "llvm/Support/FileSystem.h"
+#include "llvm/Support/Path.h"
+#endif
+
 #include "CborBackend.h"
 #include "JSONNodeDumper.h"
 #include "JsonBackend.h"
@@ -74,6 +81,31 @@ static void error(Twine Message) {
   exit(1);
 }
 
+#ifdef __EMSCRIPTEN__
+// Clang finds its own headers -- stddef.h, stdarg.h, the intrinsics -- in a
+// resource directory it derives from the running executable's path. That
+// derivation does not work under Emscripten: llvm::sys::fs::getMainExecutable
+// picks its branch at compile time, Emscripten supplies dladdr, so the
+// HAVE_DLOPEN branch wins. It calls dladdr(), ignores argv[0] entirely, and
+// returns "" here -- leaving the resource directory empty and every
+// #include <stddef.h> unresolvable.
+//
+// argv[0] itself is fine: node hands over the real path of the .js, and the
+// browser build supplies one through Module.thisProgram. So do by hand what
+// the driver would have done with it, and only when the result exists, so
+// that an explicit -resource-dir on the command line still governs (ours is
+// inserted first, and clang honours the last spelling).
+static std::string resourceDirFromArgv0(const char *Argv0) {
+  SmallString<128> Path(sys::path::parent_path(Argv0));
+  sys::path::append(Path, "..", "lib", "clang",
+                    std::to_string(CLANG_VERSION_MAJOR));
+  sys::path::remove_dots(Path, /*remove_dot_dot=*/true);
+  if (!sys::fs::is_directory(Path))
+    return {};
+  return std::string(Path);
+}
+#endif
+
 int main(int argc, const char **argv) {
   auto ParserErr = CommonOptionsParser::create(argc, argv, AppCategory);
   if (!ParserErr)
@@ -106,8 +138,17 @@ int main(int argc, const char **argv) {
   // above is unaffected.
   int Result = 0;
   std::vector<std::unique_ptr<ASTUnit>> ASTs;
+#ifdef __EMSCRIPTEN__
+  const std::string ResourceDir = resourceDirFromArgv0(argv[0]);
+#endif
   for (const std::string &Source : OptionsParser.getSourcePathList()) {
     ClangTool Tool(OptionsParser.getCompilations(), {Source});
+#ifdef __EMSCRIPTEN__
+    if (!ResourceDir.empty())
+      Tool.appendArgumentsAdjuster(getInsertArgumentAdjuster(
+          ("-resource-dir=" + ResourceDir).c_str(),
+          ArgumentInsertPosition::BEGIN));
+#endif
     std::vector<std::unique_ptr<ASTUnit>> Built;
     if (int R = Tool.buildASTs(Built))
       Result = R;

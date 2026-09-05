@@ -1,11 +1,20 @@
 cmake_minimum_required(VERSION 3.10)
 
-find_package(LLVM REQUIRED)
-find_package(LibClang REQUIRED)
-find_package(Clang REQUIRED)
-find_package(ZLIB REQUIRED)
-find_package(Curses REQUIRED)
-find_package(ZSTD REQUIRED)
+# Two ways to find the frontend. The native build asks llvm-config, as it
+# always has. A wasm cross build cannot: llvm-config in a wasm tree is a wasm
+# module the host cannot run, so WasmLLVM reads the same facts off the build
+# tree instead. Both paths leave the same variables behind, so everything
+# below this point is shared.
+if(EMSCRIPTEN)
+  include(WasmLLVM)
+else()
+  find_package(LLVM REQUIRED)
+  find_package(LibClang REQUIRED)
+  find_package(Clang REQUIRED)
+  find_package(ZLIB REQUIRED)
+  find_package(Curses REQUIRED)
+  find_package(ZSTD REQUIRED)
+endif()
 
 include_directories(${LLVM_INCLUDE_DIRS})
 include_directories(${CLANG_INCLUDE_DIRS})
@@ -27,8 +36,11 @@ if(MINGW)
   list(APPEND APP_SRC win-imp-stubs.cpp)
 endif()
 
-# remove trailing whitespaces
-string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
+# remove trailing whitespaces (the wasm path leaves this empty, and STRIP
+# rejects an empty argument list)
+if(LLVM_LDFLAGS)
+  string(STRIP ${LLVM_LDFLAGS} LLVM_LDFLAGS)
+endif()
 
 add_executable(c-to-json ${APP_SRC})
 add_executable(test-backends ${BACKEND_TEST_SRC})
@@ -78,5 +90,17 @@ if(MINGW)
 endif()
 
 target_link_libraries(c-to-json ${COMMON_LINK_LIBS})
-target_link_libraries(test-backends ${COMMON_LINK_LIBS})
+if(EMSCRIPTEN)
+  # test-backends only calls into raw_ostream/format, and linking the whole
+  # frontend into it would double the most expensive step of the build for no
+  # reason. The native build can afford to be sloppy here; a 60MB wasm link
+  # cannot.
+  target_link_libraries(test-backends ${LLVM_LIBS_CORE})
+else()
+  target_link_libraries(test-backends ${COMMON_LINK_LIBS})
+endif()
+
+if(EMSCRIPTEN)
+  include(WasmLink)
+endif()
 

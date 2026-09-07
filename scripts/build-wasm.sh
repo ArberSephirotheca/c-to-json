@@ -13,7 +13,8 @@
 #   ctj         c-to-json itself, linked against those archives
 #
 # CTJ_WASM_ENV=node (default) produces a drop-in CLI in build-wasm/;
-# CTJ_WASM_ENV=web produces an embeddable module in build-wasm-web/.
+# CTJ_WASM_ENV=web produces an embeddable module in build-wasm-web/;
+# CTJ_WASM_ENV=both produces the two, one after the other.
 #
 # `all` runs the four in order.  Everything lands under $CTJ_WASM_ROOT
 # (default ~/.cache/c-to-json-wasm); nothing is written into the source tree
@@ -45,13 +46,27 @@ SRC_DIR="$CTJ_WASM_ROOT/llvm-project-$LLVM_VERSION.src"
 HOST_DIR="$CTJ_WASM_ROOT/host-tools"
 LLVM_DIR="$CTJ_WASM_ROOT/llvm-wasm"
 # node (default) builds a drop-in CLI; web builds a MODULARIZE'd module for
-# embedding, and the two need separate cmake caches.
+# embedding; both builds each in turn. The two shapes need separate cmake
+# caches -- one build tree has one toolchain and one set of link flags -- so
+# "both" is two configures and two links, sharing the one frontend underneath.
 CTJ_WASM_ENV="${CTJ_WASM_ENV:-node}"
-if [ "$CTJ_WASM_ENV" = "node" ]; then
-  CTJ_DIR="$REPO_ROOT/build-wasm"
-else
-  CTJ_DIR="$REPO_ROOT/build-wasm-$CTJ_WASM_ENV"
-fi
+case "$CTJ_WASM_ENV" in
+  node|web) CTJ_WASM_ENVS="$CTJ_WASM_ENV" ;;
+  both)     CTJ_WASM_ENVS="node web" ;;
+  *)
+    echo "$0: CTJ_WASM_ENV must be node, web or both, got '$CTJ_WASM_ENV'" >&2
+    exit 1
+    ;;
+esac
+
+# node keeps the historical build-wasm/; anything else is suffixed.
+ctj_dir() {
+  if [ "$1" = "node" ]; then
+    echo "$REPO_ROOT/build-wasm"
+  else
+    echo "$REPO_ROOT/build-wasm-$1"
+  fi
+}
 TARBALL="llvm-project-$LLVM_VERSION.src.tar.xz"
 TARBALL_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VERSION/$TARBALL"
 
@@ -176,15 +191,19 @@ stage_llvm() {
 }
 
 stage_ctj() {
-  log "ctj: c-to-json -> wasm"
   activate_emsdk
-  emcmake cmake -S "$REPO_ROOT" -B "$CTJ_DIR" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCTJ_WASM_LLVM="$LLVM_DIR" \
-    -DCTJ_WASM_LLVM_SRC="$SRC_DIR" \
-    -DCTJ_WASM_ENV="$CTJ_WASM_ENV"
-  cmake --build "$CTJ_DIR" -j "$JOBS"
-  log "built ($CTJ_WASM_ENV): $CTJ_DIR/bin/c-to-json.js"
+  local dir
+  for env in $CTJ_WASM_ENVS; do
+    dir="$(ctj_dir "$env")"
+    log "ctj: c-to-json -> wasm ($env)"
+    emcmake cmake -S "$REPO_ROOT" -B "$dir" \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCTJ_WASM_LLVM="$LLVM_DIR" \
+      -DCTJ_WASM_LLVM_SRC="$SRC_DIR" \
+      -DCTJ_WASM_ENV="$env"
+    cmake --build "$dir" -j "$JOBS"
+    log "built ($env): $dir/bin/c-to-json.js"
+  done
 }
 
 usage() {

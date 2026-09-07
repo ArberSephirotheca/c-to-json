@@ -94,6 +94,24 @@ private:
   bool MutatedGlobalsComputed = false;
   bool isGlobalMutated(const VarDecl *VD);
 
+  // Whether this dumper is responsible for an argument's contents.
+  //
+  // An expression or pack template argument has contents, and which of us
+  // writes them depends on who is driving. On the paths this dumper reaches
+  // by itself -- a structured `templateArgs` list, a parameter's `defaultArg`,
+  // an `explicitTemplateArgs` list -- nothing else will look at the argument,
+  // so VisitExpressionTemplateArgument and VisitPackTemplateArgument have to
+  // write them. Set the flag with writeTemplateArgument, which is what marks
+  // those paths.
+  //
+  // When the traverser is driving it walks into the same contents itself and
+  // emits them as the node's `inner` array. Writing them here as well put
+  // `inner` on the node twice, once as an object holding just the top node
+  // and once as an array holding its whole subtree. A JSON text keeps both
+  // and readers disagreed about which they saw: an assoc-list parser answers
+  // with the first, a parser building a map answers with the last.
+  bool WriteArgumentContents = false;
+
   using InnerAttrVisitor = ConstAttrVisitor<JSONNodeDumper>;
   using InnerCommentVisitor =
       comments::ConstCommentVisitor<JSONNodeDumper, void,
@@ -203,6 +221,11 @@ private:
   // P>` depending on whether the fourth argument was written -- two strings
   // that no amount of string handling makes equal, because neither carries
   // the fact that `long` is the default. Here they are one list.
+  // Write one template argument, its contents included. Use this wherever
+  // this dumper is the only thing that will look at the argument; see
+  // WriteArgumentContents.
+  void writeTemplateArgument(const TemplateArgument &TA, SourceRange R = {},
+                             const Decl *From = nullptr, StringRef Label = {});
   void writeTemplateArgs(ArrayRef<TemplateArgument> Args,
                          StringRef Key = "templateArgs");
 

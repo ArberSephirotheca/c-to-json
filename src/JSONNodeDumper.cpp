@@ -19,6 +19,7 @@
 #include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/StringSwitch.h"
+#include "llvm/Support/SaveAndRestore.h"
 #if LLVM_VERSION_MAJOR >= 17
 #include "llvm/ADT/Twine.h"
 #endif
@@ -427,11 +428,18 @@ static std::string qualifierComponent(const DeclContext *DC,
   return S;
 }
 
+void JSONNodeDumper::writeTemplateArgument(const TemplateArgument &TA,
+                                          SourceRange R, const Decl *From,
+                                          StringRef Label) {
+  llvm::SaveAndRestore<bool> Own(WriteArgumentContents, true);
+  Visit(TA, R, From, Label);
+}
+
 void JSONNodeDumper::writeTemplateArgs(ArrayRef<TemplateArgument> Args,
                                        StringRef Key) {
   OB.attributeArrayN(Key, Args.size(), [&] {
     for (const TemplateArgument &TA : Args)
-      OB.object([&TA, this] { Visit(TA); });
+      OB.object([&TA, this] { writeTemplateArgument(TA); });
   });
 }
 
@@ -1487,7 +1495,7 @@ void JSONNodeDumper::VisitTemplateTypeParmDecl(const TemplateTypeParmDecl *D) {
 
   if (D->hasDefaultArgument())
     OB.attributeObject("defaultArg", [=] {
-      Visit(
+      writeTemplateArgument(
 #if LLVM_VERSION_MAJOR >= 19
             D->getDefaultArgument().getArgument(), SourceRange(),
 #else
@@ -1508,7 +1516,7 @@ void JSONNodeDumper::VisitNonTypeTemplateParmDecl(
 
   if (D->hasDefaultArgument())
     OB.attributeObject("defaultArg", [=] {
-      Visit(
+      writeTemplateArgument(
 #if LLVM_VERSION_MAJOR >= 19
             D->getDefaultArgument().getArgument(), SourceRange(),
 #else
@@ -1529,7 +1537,7 @@ void JSONNodeDumper::VisitTemplateTemplateParmDecl(
   if (D->hasDefaultArgument()) {
     const auto *From = D->getDefaultArgStorage().getInheritedFrom();
     OB.attributeObject("defaultArg", [=] {
-      Visit(D->getDefaultArgument().getArgument(),
+      writeTemplateArgument(D->getDefaultArgument().getArgument(),
             From ? From->getSourceRange() : SourceRange(),
             From,
             D->defaultArgumentWasInherited() ? "inherited from" : "previous");
@@ -2054,7 +2062,9 @@ void JSONNodeDumper::VisitCXXDependentScopeMemberExpr(
                        [DSME, this] {
       for (const TemplateArgumentLoc &TAL : DSME->template_arguments())
         OB.object(
-            [&TAL, this] { Visit(TAL.getArgument(), TAL.getSourceRange()); });
+            [&TAL, this] {
+              writeTemplateArgument(TAL.getArgument(), TAL.getSourceRange());
+            });
     });
   }
 }
@@ -2088,7 +2098,9 @@ void JSONNodeDumper::VisitDependentScopeDeclRefExpr(
                        [DSDRE, this] {
       for (const TemplateArgumentLoc &TAL : DSDRE->template_arguments())
         OB.object(
-            [&TAL, this] { Visit(TAL.getArgument(), TAL.getSourceRange()); });
+            [&TAL, this] {
+              writeTemplateArgument(TAL.getArgument(), TAL.getSourceRange());
+            });
     });
   }
 }
@@ -2223,11 +2235,17 @@ void JSONNodeDumper::VisitTemplateExpansionTemplateArgument(
 void JSONNodeDumper::VisitExpressionTemplateArgument(
     const TemplateArgument &TA) {
   OB.attribute("isExpr", true);
+  // Only where the traverser is not going to write the expression itself
+  // -- see WriteArgumentContents.
+  if (!WriteArgumentContents)
+    return;
   if (const Expr *E = TA.getAsExpr())
     OB.attributeObject("inner", [E, this] { Visit(E); });
 }
 void JSONNodeDumper::VisitPackTemplateArgument(const TemplateArgument &TA) {
   OB.attribute("isPack", true);
+  if (!WriteArgumentContents)
+    return;
   OB.attributeArrayN("inner", TA.pack_size(), [&TA, this] {
     for (const TemplateArgument &Elt : TA.pack_elements())
       OB.object([&Elt, this] { Visit(Elt); });

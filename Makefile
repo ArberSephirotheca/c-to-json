@@ -47,6 +47,34 @@ test: $(EXE)
 # Afterwards only build-wasm/ is rebuilt.
 WASM_DIR = build-wasm
 WASM_EXE = $(WASM_DIR)/bin/c-to-json.js
+WEB_DIR = $(WASM_DIR)-web
+
+# WASM=... adds the WebAssembly builds to the default target, so one `make`
+# refreshes every artifact this repo produces -- which is what a change to the
+# dumper invalidates.
+#
+#   make WASM=node    native + build-wasm/
+#   make WASM=web     native + build-wasm-web/
+#   make WASM=both    native + both
+#   make WASM=1       the same as both
+#
+# It is a separate toolchain, not a second target in one build tree: cmake
+# configures one compiler per build directory, so each shape gets its own and
+# this only sequences them. Off by default because the first run has to build
+# the wasm frontend.
+WASM ?=
+ifeq ($(WASM),1)
+WASM_ENV := both
+else
+WASM_ENV := $(WASM)
+endif
+
+ifneq ($(WASM_ENV),)
+all: wasm-build
+endif
+
+wasm-build:
+	CTJ_WASM_ENV=$(WASM_ENV) scripts/build-wasm.sh all
 
 wasm:
 	scripts/build-wasm.sh all
@@ -55,12 +83,16 @@ wasm:
 wasm-ctj:
 	scripts/build-wasm.sh ctj
 
+# Both shapes, relinked against an already-built frontend.
+wasm-both:
+	CTJ_WASM_ENV=both scripts/build-wasm.sh ctj
+
 # The project's own test suite, run against the wasm binary.
 wasm-test: $(WASM_EXE)
 	scripts/wasm-check.sh
 
 wasm-clean:
-	rm -rf $(WASM_DIR)
+	rm -rf $(WASM_DIR) $(WEB_DIR)
 
 gitlab-build:
 	 gitlab-runner exec docker build --cache-dir=${GITLAB_CACHE} --docker-cache-dir=${GITLAB_CACHE} --docker-volumes=${GITLAB_CACHE}
@@ -119,4 +151,4 @@ clean:
 	rm -f c-to-json
 	rm -rf build
 
-.PHONY: init all bindist install uninstall clean wasm wasm-ctj wasm-test wasm-clean
+.PHONY: init all bindist install uninstall clean wasm wasm-build wasm-ctj wasm-both wasm-test wasm-clean

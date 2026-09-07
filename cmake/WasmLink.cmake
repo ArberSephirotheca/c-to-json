@@ -8,10 +8,12 @@
 #
 #   web   a sandboxed module. There is no host filesystem, so the headers
 #         clang needs are baked into MEMFS at link time and the module is
-#         driven through callMain() rather than run on load.
+#         called rather than run: `Module.ctjRun(request)` (src/Library.h,
+#         src/wasm-api.js), with callMain() still exported for a caller that
+#         has not moved yet.
 
-set(CTJ_WASM_ENV "node" CACHE STRING "Emscripten target environment: node or web")
-set_property(CACHE CTJ_WASM_ENV PROPERTY STRINGS node web)
+# CTJ_WASM_ENV is declared in WasmLLVM.cmake, which runs early enough for the
+# source list to read it.
 set(CTJ_WASM_LINK_OPT "-O2" CACHE STRING "Optimisation level for the wasm link step")
 
 # Deliberately NOT setting ERROR_ON_UNDEFINED_SYMBOLS=0. Turning it off does
@@ -31,13 +33,17 @@ set(CTJ_WASM_LINK_FLAGS
   # A translation unit's ASTContext allocator grows unpredictably with the
   # size of the input, so the heap cannot be fixed at link time.
   -sALLOW_MEMORY_GROWTH=1
-  -sMAXIMUM_MEMORY=4294967296
-  # ToolOutputFile flushes in its destructor, after main returns.
-  -sEXIT_RUNTIME=1)
+  -sMAXIMUM_MEMORY=4294967296)
 
 if(CTJ_WASM_ENV STREQUAL "node")
   list(APPEND CTJ_WASM_LINK_FLAGS
     -sENVIRONMENT=node
+    # A CLI is a process: it runs once and its exit status is the answer, so
+    # the runtime has to tear down and hand that status to node. (An earlier
+    # comment justified this flag by ToolOutputFile flushing "after main
+    # returns" -- it does not, the destructor runs at the end of main's scope.
+    # The reason is the exit status, and it applies only to this build.)
+    -sEXIT_RUNTIME=1
     -sNODERAWFS=1
     # NODERAWFS mis-reports every standard stream as a terminal and then
     # cannot service the ioctl that follows. See the file for the detail --
@@ -48,7 +54,20 @@ elseif(CTJ_WASM_ENV STREQUAL "web")
     -sFORCE_FILESYSTEM=1
     -sMODULARIZE=1
     -sEXPORT_NAME=createCToJSON
-    -sEXPORTED_RUNTIME_METHODS=FS,callMain
+    # The module is called, not run, so it must survive its own calls. With
+    # EXIT_RUNTIME=1 the first callMain() tore the runtime down and the second
+    # threw "null function or function signature mismatch" -- a page analysing
+    # a second kernel crashed. The entry point in src/Library.cpp never exits
+    # at all; this also keeps the older callMain() path re-entrant for a
+    # caller still on it.
+    -sEXIT_RUNTIME=0
+    # ctj_* is the entry point (src/Library.h); malloc/free carry the request
+    # in and main stays for callMain()'s sake.
+    -sEXPORTED_FUNCTIONS=_main,_malloc,_free,_ctj_run,_ctj_result_status,_ctj_result_data,_ctj_result_size,_ctj_result_diagnostics,_ctj_result_free
+    # Beyond FS/callMain: what src/wasm-api.js needs to marshal a call.
+    # Naming them here is also what keeps them in the output at all -- the
+    # JS-library pruning runs before --post-js is appended.
+    -sEXPORTED_RUNTIME_METHODS=FS,callMain,stringToUTF8,UTF8ToString,lengthBytesUTF8,HEAPU8
     -sINVOKE_RUN=0
     # Staged where a native install would put them, because that is where
     # clang looks: the driver derives its resource directory from argv[0]
@@ -60,9 +79,17 @@ elseif(CTJ_WASM_ENV STREQUAL "web")
     # for a file literally named "<dir>@/usr/share/c-to-json/include".
     "SHELL:--preload-file ${CTJ_WASM_LLVM}/lib/clang/${CLANG_VERSION_MAJOR}@/usr/lib/clang/${CLANG_VERSION_MAJOR}"
     "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/dist-include@/usr/share/c-to-json/include"
-    "SHELL:--pre-js ${CMAKE_SOURCE_DIR}/src/wasm-pre.js")
-else()
-  message(FATAL_ERROR "CTJ_WASM_ENV must be 'node' or 'web', got '${CTJ_WASM_ENV}'")
+    "SHELL:--pre-js ${CMAKE_SOURCE_DIR}/src/wasm-pre.js"
+    "SHELL:--post-js ${CMAKE_SOURCE_DIR}/src/wasm-api.js")
+endif()
+
+# Repeated from the compile options on purpose. emcc picks which variant of a
+# prebuilt system library to link from the *link* command line, so a link that
+# does not mention -fno-rtti can hand RTTI-built objects to non-RTTI ones. It
+# links clean and fails when called; see the RTTI section in wasm.md for the
+# case that found it.
+if(NOT CTJ_WASM_RTTI)
+  list(APPEND CTJ_WASM_LINK_FLAGS -fno-rtti)
 endif()
 
 target_link_options(c-to-json PRIVATE ${CTJ_WASM_LINK_FLAGS})

@@ -12,6 +12,15 @@
 #   CTJ_WASM_LLVM      the wasm LLVM build directory (has lib/, include/)
 #   CTJ_WASM_LLVM_SRC  the llvm-project source root (has llvm/, clang/)
 
+# Which shape the wasm build takes. Declared here rather than in WasmLink,
+# which is included at the end of src/CMakeLists.txt -- too late for the
+# source list to ask, and the val backend is web-only.
+set(CTJ_WASM_ENV "node" CACHE STRING "Emscripten target environment: node or web")
+set_property(CACHE CTJ_WASM_ENV PROPERTY STRINGS node web)
+if(NOT CTJ_WASM_ENV STREQUAL "node" AND NOT CTJ_WASM_ENV STREQUAL "web")
+  message(FATAL_ERROR "CTJ_WASM_ENV must be 'node' or 'web', got '${CTJ_WASM_ENV}'")
+endif()
+
 if(NOT CTJ_WASM_LLVM)
   message(FATAL_ERROR
     "CTJ_WASM_LLVM is unset. Build the wasm frontend first:\n"
@@ -79,12 +88,23 @@ set(LLVM_LDFLAGS "")
 # Nothing here needs C++ RTTI of its own -- the casts are all llvm::isa /
 # dyn_cast, which are LLVM's own mechanism -- so matching whatever the
 # frontend was built with is free.
+#
+# The flag has to reach the *link* as well, not only the compile. Emscripten
+# ships one system library per ABI variant and picks between them from the
+# link command line: with RTTI unmentioned there it hands out libembind-rtti.a
+# while our own objects are -fno-rtti, and the two then disagree about what
+# identifies a type. embind registers std::string under one id and looks it up
+# under the other, so every bound function fails at call time with "Cannot
+# call <f> due to unbound types" -- naming no types, because disabling RTTI is
+# also what drops the names. It links clean; it only breaks when called.
 file(READ "${CTJ_WASM_LLVM}/CMakeCache.txt" _llvm_cache)
 if(_llvm_cache MATCHES "LLVM_ENABLE_RTTI:BOOL=ON")
   message(STATUS "wasm LLVM was built with RTTI")
+  set(CTJ_WASM_RTTI ON)
 else()
   message(STATUS "wasm LLVM was built without RTTI; compiling with -fno-rtti")
   add_compile_options(-fno-rtti)
+  set(CTJ_WASM_RTTI OFF)
 endif()
 
 list(LENGTH CLANG_LIBS _n_clang)

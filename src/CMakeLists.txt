@@ -23,8 +23,10 @@ include_directories(${CLANG_INCLUDE_DIRS})
 set(APP_SRC
   CToJSON.cpp
   CborBackend.cpp
+  EventBackend.cpp
   JSONNodeDumper.cpp
   LaunchAnalysis.cpp
+  Library.cpp
 )
 
 set(BACKEND_TEST_SRC
@@ -35,6 +37,7 @@ set(BACKEND_TEST_SRC
 if(MINGW)
   list(APPEND APP_SRC win-imp-stubs.cpp)
 endif()
+
 
 # remove trailing whitespaces (the wasm path leaves this empty, and STRIP
 # rejects an empty argument list)

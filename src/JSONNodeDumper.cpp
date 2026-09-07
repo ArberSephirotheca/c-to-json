@@ -1256,6 +1256,12 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   VisitNamedDecl(VD);
   writeQualType("type", VD->getType());
 
+  // As written on this declaration, which for a variable is also the whole
+  // answer: a static local and an automatic one differ here and nowhere else
+  // in the dump.
+  if (StorageClass SC = VD->getStorageClass())
+    OB.attribute("storageClass", VarDecl::getStorageClassSpecifierString(SC));
+
   switch (VD->getTLSKind()) {
   case VarDecl::TLS_Dynamic: OB.attribute("tls", "dynamic"); break;
   case VarDecl::TLS_Static: OB.attribute("tls", "static"); break;
@@ -1347,6 +1353,24 @@ void JSONNodeDumper::VisitFunctionDecl(const FunctionDecl *FD) {
   // reach. ObjCMethodDecl has spelled it `returnType` all along.
   writeQualType("returnType", FD->getReturnType());
   writeQualifier(FD, ScopeSpelling::Name);
+
+  // What this declaration spelled, as upstream emits it.
+  if (StorageClass SC = FD->getStorageClass())
+    OB.attribute("storageClass", VarDecl::getStorageClassSpecifierString(SC));
+
+  // ... and, for a method, whether it is static, which the spelling above
+  // does not answer. `static` is written on the in-class declaration and not
+  // repeated on an out-of-line definition, so the definition -- the node
+  // carrying the body, and the one a consumer resolving a call lands on --
+  // has storageClass none. `operator new` and `operator delete` are static
+  // with nothing written at all. CXXMethodDecl::isStatic consults the
+  // canonical declaration and knows about both, so it is the field to read
+  // when the question is "does this function have an object", and the
+  // difference between a static member function and an instance one whose
+  // body happens never to mention `this`.
+  if (const auto *MD = dyn_cast<CXXMethodDecl>(FD))
+    attributeOnlyIfTrue("isStatic", MD->isStatic());
+
   attributeOnlyIfTrue("inline", FD->isInlineSpecified());
   attributeOnlyIfTrue("virtual", FD->isVirtualAsWritten());
 #if LLVM_VERSION_MAJOR >= 18

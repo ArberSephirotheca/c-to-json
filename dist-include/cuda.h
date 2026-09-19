@@ -1866,6 +1866,11 @@ extern __host__ cudaError_t cudaMemset (void* devPtr, int  value, size_t count);
  * function outright ("CUDA device code does not support variadic
  * functions") and exempts only a non-defining extern "C" printf. */
 extern "C" __device__ int printf(const char* format, ...);
+/* A device printf has no effect on memory the analysis sees, so a call
+ * resolves to this empty body rather than to the bodiless declaration
+ * above. A variadic template is allowed where a variadic function is not. */
+template <typename... Args>
+__device__ int printf(const char* format, Args... args) { return 0; }
 
 struct cudaArray{};
 typedef cudaArray * cudaArray_t;

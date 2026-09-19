@@ -2487,6 +2487,8 @@ void JSONDumper::emitLaunchWarning(const cuda_launch::LaunchWarning &W) {
   auto &OB = NodeDumper.OB;
   OB.attribute("kind", "LaunchParamWarning");
   OB.attributeObject("loc", [&] { NodeDumper.writeSourceLocation(W.Loc); });
+  OB.attributeObject("range",
+                      [&] { NodeDumper.writeSourceRange(SourceRange(W.Loc)); });
   OB.attribute("reason", "unresolved_kernel_callee");
   if (!W.API.empty())
     OB.attribute("launch_api", W.API);

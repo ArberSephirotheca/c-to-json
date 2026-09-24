@@ -44,6 +44,16 @@ static cl::opt<bool> PrintId("print-id", cl::desc("Print object runtime identifi
                              cl::init(false),
                              cl::cat(AppCategory));
 
+// Accepted and ignored: types are always emitted as structures now. Kept so a
+// caller that still passes it, and a probe that looks for it in --help, keep
+// working.
+static cl::opt<bool> StructuredTypes(
+    "structured-types",
+    cl::desc("No effect; types are always emitted as structures. Accepted "
+             "for callers that still pass it."),
+    cl::init(false),
+    cl::cat(AppCategory));
+
 static cl::opt<bool> LaunchParams(
     "launch-params",
     cl::desc("Run CUDA kernel-launch analysis and emit LaunchParam entries."),

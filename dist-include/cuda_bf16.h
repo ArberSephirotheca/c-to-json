@@ -4,6 +4,9 @@
 
 struct __nv_bfloat16_t {
   unsigned short __raw;
+  /* Declared only, on purpose: see __half_t in cuda.h. A body cannot
+   * compute the bfloat16 bit pattern, and a truncated value would be wrong
+   * rather than unknown. */
   __host__ __device__ __nv_bfloat16_t();
   __host__ __device__ __nv_bfloat16_t(float);
   __host__ __device__ __nv_bfloat16_t(int);

@@ -203,7 +203,8 @@ def test_an_uninstantiated_template_carries_nothing(cxx):
                     if n.get("kind") == "CXXRecordDecl"
                     and n.get("name") == "Tpl" and "range" in n
                     and n.get("completeDefinition")
-                    and any(f.get("type") == "X" for f in fields(n).values())],
+                    and any(f.get("type", {}).get("qualType") == "X"
+                            for f in fields(n).values())],
                    "the pattern of Tpl")
     assert "size" not in pattern and "align" not in pattern
     assert offsets(pattern) == {"x": None, "c": None}

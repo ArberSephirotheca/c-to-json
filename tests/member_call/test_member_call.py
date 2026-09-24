@@ -176,7 +176,8 @@ def test_a_field_access_carries_no_reference(doc):
     assert all("referencedDecl" not in a for a in accesses)
     on_parm = sole([a for a in accesses
                     if a["inner"][0]["kind"] == "DeclRefExpr"], "r.data_")
-    assert on_parm["type"] == "float *"
+    assert on_parm["type"]["kind"] == "PointerType"
+    assert on_parm["type"]["pointee"] == "float"
 
 
 def test_the_receiver_stays_where_it_is(doc):

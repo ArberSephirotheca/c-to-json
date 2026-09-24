@@ -2,7 +2,7 @@
 PREFIX="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && cd .. && pwd )"
 
 usage() {
-        echo "Usage: $0 [--launch-params] [--launch-params-inline-ctor-fields] [--cbor] [-o OUT] [--print-id] [-p BUILD-PATH] FILENAME [FILENAME ...] ..."
+        echo "Usage: $0 [--launch-params] [--launch-params-inline-ctor-fields] [--cbor] [-o OUT] [--print-id] [--structured-types] [-p BUILD-PATH] FILENAME [FILENAME ...] ..."
         echo -e "\t--launch-params\tEnable CUDA kernel-launch analysis"
         echo -e "\t--launch-params-inline-ctor-fields"
         echo -e "\t\t\tResolve obj.field launch-arg / dim refs through the"
@@ -10,6 +10,9 @@ usage() {
         echo -e "\t\t\tdownstream SMT tooling on large kernels)"
         echo -e "\t--cbor\t\tEmit CBOR (RFC 8949) instead of JSON"
         echo -e "\t--print-id\tInclude object runtime identifiers in output"
+        echo -e "\t--structured-types"
+        echo -e "\t\t\tNo effect: types are always structures. Accepted"
+        echo -e "\t\t\tfor callers that still pass it"
         echo -e "\t-o FILE\t\tWrite output to FILE (default stdout)"
         echo -e "\t-p DIR\t\tRead the compile command for FILENAME from"
         echo -e "\t\t\tDIR/compile_commands.json. The CUDA flags this"
@@ -54,6 +57,9 @@ for arg in "$@"; do
                         ;;
                 --print-id|-print-id)
                         c2j_args+=(-print-id)
+                        ;;
+                --structured-types|-structured-types)
+                        c2j_args+=(-structured-types)
                         ;;
                 -o)
                         c2j_args+=(-o)

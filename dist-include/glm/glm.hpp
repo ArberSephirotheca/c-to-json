@@ -9,9 +9,13 @@ namespace glm {
 template <class T>
 struct tvec2 {
     T x, y;
-    __host__ __device__ tvec2();
-    __host__ __device__ tvec2(T, T);
-    __host__ __device__ explicit tvec2(T);
+    /* Defined, not merely declared: a consumer that models a constructor
+     * as a call gets the member values from the body. Without one the
+     * object's members are unknown, and an unknown that feeds an index
+     * costs the analysis the index. */
+    __host__ __device__ tvec2() {}
+    __host__ __device__ tvec2(T a, T b) : x(a), y(b) {}
+    __host__ __device__ explicit tvec2(T a) : x(a), y(a) {}
     __host__ __device__ T& operator[](int);
     __host__ __device__ const T& operator[](int) const;
     __host__ __device__ tvec2 operator+(const tvec2&) const;
@@ -26,10 +30,11 @@ struct tvec2 {
 template <class T>
 struct tvec3 {
     T x, y, z;
-    __host__ __device__ tvec3();
-    __host__ __device__ tvec3(T, T, T);
-    __host__ __device__ explicit tvec3(T);
-    template <class U> __host__ __device__ tvec3(const tvec3<U>&);
+    __host__ __device__ tvec3() {}
+    __host__ __device__ tvec3(T a, T b, T c) : x(a), y(b), z(c) {}
+    __host__ __device__ explicit tvec3(T a) : x(a), y(a), z(a) {}
+    template <class U> __host__ __device__ tvec3(const tvec3<U>& o)
+        : x(o.x), y(o.y), z(o.z) {}
     __host__ __device__ T& operator[](int);
     __host__ __device__ const T& operator[](int) const;
     __host__ __device__ tvec3 operator+(const tvec3&) const;

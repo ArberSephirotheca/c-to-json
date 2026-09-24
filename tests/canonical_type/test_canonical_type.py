@@ -97,7 +97,7 @@ def test_the_written_types_disagree(restrict_dump):
     qualified, so a consumer keying on ``type`` sees two functions and finds
     no body for the one the launch site names.
     """
-    written = {f["type"] for f in functions(restrict_dump, "k")}
+    written = {f["type"]["qualType"] for f in functions(restrict_dump, "k")}
     assert written == {"void (int *)", "void (int *__restrict)"}
 
 
@@ -163,7 +163,7 @@ def test_the_written_type_is_left_alone(restrict_dump):
     """
     definition = [f for f in functions(restrict_dump, "k") if has_body(f)]
     assert len(definition) == 1
-    assert definition[0]["type"] == "void (int *__restrict)"
+    assert definition[0]["type"]["qualType"] == "void (int *__restrict)"
 
 
 # --------------------------------------------------------------------------
@@ -186,7 +186,8 @@ def test_the_written_type_is_left_alone(restrict_dump):
 )
 def test_sugar_differences_collapse(sugar_dump, name, written, canonical):
     decls = functions(sugar_dump, name)
-    assert [f["type"] for f in decls] == written, "prototype, then definition"
+    assert [f["type"]["qualType"] for f in decls] == written, (
+        "prototype, then definition")
     assert {f["canonicalType"] for f in decls} == {canonical}
 
 

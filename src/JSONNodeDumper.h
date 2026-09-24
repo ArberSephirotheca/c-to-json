@@ -129,44 +129,58 @@ private:
       OB.attribute(Key, Value);
   }
 
-  // A type's output form, computed once so the spelling is printed once.
-  // `Spelling` is what the type prints as. `Desugared` is what it prints as
-  // with its sugar resolved, empty when that was not asked for or does not
-  // differ. `Spec` is the class template specialisation the type names, null
-  // when it names none.
-  struct TypeParts {
-    std::string Spelling;
-    std::string Desugared;
-    const ClassTemplateSpecializationDecl *Spec = nullptr;
-    // A type with nothing to say beyond its spelling is written as a bare
-    // string, which is the common case and stays what it always was.
-    bool needsObject() const { return !Desugared.empty() || Spec; }
-  };
-  TypeParts splitType(QualType QT, bool Desugar);
-  void writeTypeParts(const TypeParts &P);
-
-  // Emits a "<Key>": <type> attribute via the abstract backend. Common case
-  // (nothing beyond the spelling) is a flat string; otherwise a nested
-  // object.
+  // Emits a "<Key>": <type> attribute via the abstract backend.
   //
-  // Beside `qualType` and `desugaredQualType`, a type that *names* a class
-  // template specialisation -- is one, up to cv-qualifiers, rather than
-  // points at one -- carries that specialisation's key in the fields its
-  // declaration node uses: `name`, `qualifier` / `qualifierParts`, and
-  // `templateArgs`. So the type of a variable and the record that declares
-  // its members are compared as they stand, with neither side printed. The
-  // printed forms cannot do this on their own: the specialisation reports
-  // four arguments with the defaulted one filled in while the type prints
-  // three with it elided, and an alias template puts a third name on the
-  // same type.
+  // With Desugar -- every caller but two -- the type is emitted as a
+  // structure rather than as a spelling, by writeStructuredType below: a
+  // consumer reads what the type IS, and never parses what it prints as.
+  // The spelled form made a type's identity depend on how it was written:
+  // `Key<2U>` as written and `Key<2>` canonical are one specialisation, and
+  // neither matches the `templateArgs` on its declaration, which say the
+  // integral value 2.
   //
-  // Gated on Desugar, which reads as "report what this type resolves to":
-  // both the desugared spelling and the specialisation are that. The callers
-  // that pass false want the type exactly as spelled -- a type node's own
-  // `type`, where the node's `decl` child already points at the
-  // specialisation, and `canonicalType`, which consumers compare as a
-  // string.
+  // Without Desugar the type is its spelling, a bare string. The two callers
+  // that pass false are a type node's own `type`, where the node it sits on
+  // already says everything structurally, and a function's `canonicalType`,
+  // which consumers compare as text and never take apart.
   void writeQualType(llvm::StringRef Key, QualType QT, bool Desugar = true);
+
+  // The structured form of a type, as writeQualType emits it.
+  //
+  // The shape, per clang Type class:
+  //   BuiltinType          name                  (bare string when unqualified)
+  //   PointerType          pointee
+  //   L/RValueReferenceType pointee              (clang's own accessor name
+  //                                               for all three)
+  //   ConstantArrayType    elementType, size
+  //   IncompleteArrayType  elementType
+  //   Dependent/VariableArrayType
+  //                        elementType, and sizeExpr when the extent is a
+  //                        reference to a non-type template parameter,
+  //                        else sizeSpelling (text, and named to say so)
+  //   Record/EnumType      name, qualifier, qualifierParts, templateArgs,
+  //                        and under PrintId id plus definitionId when the
+  //                        declaration the type names is not the definition
+  //   TypedefType          name, desugared
+  //   TemplateTypeParmType name, depth, index, isPack
+  //   TemplateSpecializationType (dependent only)
+  //                        templateName, templateArgs
+  //   InjectedClassNameType desugared
+  //   DependentNameType    qualifier, name
+  //   anything else        kind and qualType alone -- "unmodelled", which a
+  //                        consumer tells apart from a builtin by the kind
+  //
+  // Sugar that resolves is folded away rather than chained: the object
+  // reports the type the sugar means, and `qualType` keeps the spelling as
+  // written, so `Key<2U> *` arrives as a pointer to the RecordType of the
+  // specialisation without the TemplateSpecializationType in between. A
+  // TypedefType is the exception and is kept, because consumers key on
+  // typedef names -- the CUDA vector types among them. Nothing dependent can
+  // fold, having nothing to fold to.
+  void writeTypeQualifiers(QualType QT);
+  void writeStructuredType(llvm::StringRef Key, QualType QT);
+  void writeStructuredTypeValue(QualType QT);
+  void writeStructuredTypeBody(QualType QT);
 
   // Emits "canonicalType": <type> for a function declaration, beside the
   // "type" its caller has already written.
@@ -286,9 +300,8 @@ private:
   // mirrors createBareDeclRef byte-for-byte for the JSON backend.
   void writeBareDeclRefAsAttribute(llvm::StringRef Key, const Decl *D);
 
-  // Emits a QualType as a bare value (string in the common case, or a
-  // {qualType, desugaredQualType} object otherwise). Used inside arrays
-  // where there is no enclosing key. Counterpart of writeQualType.
+  // Emits a QualType as a bare value, for use inside arrays where there is
+  // no enclosing key. Counterpart of writeQualType.
   void writeQualTypeValue(QualType QT, bool Desugar = true);
 
   // Emits a bare-decl-ref as a bare object value (for use inside arrays).

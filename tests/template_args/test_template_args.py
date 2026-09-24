@@ -130,7 +130,10 @@ def instantiated_m(doc) -> dict:
 
 
 def qualified(doc) -> list[dict]:
-    return [n for n in walk(doc) if "qualifier" in n]
+    """Declarations carrying a qualifier. A record type carries one too, in
+    the same fields; ``qualType`` is what marks a type object, and those are
+    left out here, where the question is about the declarations."""
+    return [n for n in walk(doc) if "qualifier" in n and "qualType" not in n]
 
 
 def by_qualifier(doc, printed: list[str]) -> list[dict]:
@@ -339,10 +342,6 @@ def test_the_two_spellings_of_one_type_do_not_compare_equal(doc):
     assert written["qualType"] == "Acc<float, 1, Res, long>"
     assert elided["qualType"] == "Acc<float, 1, Res>"
     assert written["qualType"] != elided["qualType"]
-    # And the desugared spelling agrees with neither pairing: it drops the
-    # argument that was written, so it is a third answer, not a normal form
-    # the two could be compared through.
-    assert written["desugaredQualType"] == "Acc<float, 1, Res>"
 
 
 def test_the_printed_spelling_drops_an_argument_left_to_its_default(doc):
@@ -401,6 +400,9 @@ def test_four_spellings_of_one_type_yield_one_list(doc):
     """
     tys = [sole_parm_type(doc, f)
            for f in ("by_alias", "by_written", "by_elided", "by_typedef")]
+    # The typedef is the one piece of sugar kept, under its own name; the
+    # record it stands for is one step down.
+    assert tys[3]["kind"] == "TypedefType" and tys[3]["name"] == "Elided"
     assert [t["qualType"] for t in tys] == [
         "Alias<float, 1, Res>",
         "Acc<float, 1, Res, long>",
@@ -408,6 +410,7 @@ def test_four_spellings_of_one_type_yield_one_list(doc):
         "Elided",
     ]
     assert len({t["qualType"] for t in tys}) == 4, "four spellings"
+    tys[3] = tys[3]["desugared"]
     assert all(key(t) == key(tys[0]) for t in tys), "one list"
     assert len(tys[0]["templateArgs"]) == 4, "the default filled in"
 
@@ -442,34 +445,43 @@ def test_the_return_type_is_written_on_its_own(doc):
     with it everything a type carries.
     """
     fn = sole(nodes(doc, "FunctionDecl", "returns_one"), "returns_one")
-    assert fn["type"] == "Acc<float, 1, Res> ()", "unchanged"
+    assert fn["type"]["qualType"] == "Acc<float, 1, Res> ()", "unchanged"
     assert key(fn["returnType"]) == key(specialization(doc, "Acc"))
     assert sole(nodes(doc, "FunctionDecl", "by_elided"),
                 "by_elided")["returnType"] == "void"
 
 
-def test_a_pointer_to_one_names_none(doc):
-    """The type spelled there is the pointer.
+def test_a_pointer_to_one_names_it_on_its_pointee(doc):
+    """The type spelled there is the pointer, and the key is one level down.
 
-    Arguments written beside ``Acc<float, 1, Res> *`` would describe
-    something other than the type, with nothing in the object to say which.
+    Arguments written on the pointer itself would describe something other
+    than the type; on the pointee they describe exactly what it points at.
     """
-    assert sole_parm_type(doc, "by_pointer") == "Acc<float, 1, Res> *"
+    ty = sole_parm_type(doc, "by_pointer")
+    assert ty["kind"] == "PointerType"
+    assert not any(k in ty for k in KEY), "the pointer names nothing"
+    assert key(ty["pointee"]) == key(specialization(doc, "Acc"))
 
 
 def test_a_dependent_type_names_none(doc):
     """Inside a template pattern no specialisation exists yet.
 
-    There is no resolved argument list to report, so nothing is reported --
-    rather than the written arguments, which would be a different thing
-    under the same name.
+    There is no resolved argument list to report. What is reported instead
+    is the template and the arguments as written, under ``templateName``
+    rather than ``name``, so it never poses as a specialisation's key.
     """
-    assert sole_parm_type(doc, "dependent") == "Acc<T, 1, Res>"
+    ty = sole_parm_type(doc, "dependent")
+    assert ty["kind"] == "TemplateSpecializationType"
+    assert ty["isDependent"] is True
+    assert ty["templateName"] == "Acc"
+    assert "name" not in ty
 
 
-def test_a_type_that_names_nothing_is_still_a_bare_string(doc):
-    """The common case is untouched: no object, no keys, one string."""
-    assert parm_types(doc, "use_fn") == {"p": "int *"}
+def test_a_type_that_names_nothing_carries_no_key(doc):
+    """A pointer to a builtin: structure, and nothing to join on."""
+    ty = parm_types(doc, "use_fn")["p"]
+    assert ty == {"kind": "PointerType", "qualType": "int *",
+                  "pointee": "int"}
 
 
 # --------------------------------------------------------------------------

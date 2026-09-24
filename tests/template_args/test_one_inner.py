@@ -68,10 +68,17 @@ def walk(node, parent=None):
 
 
 def arguments(doc, parent_kind, arg_kind):
+    """Arguments under a node the traverser emitted.
+
+    A structured type object carries ``qualType`` and its own ``templateArgs``
+    list, which the node dumper writes; a node the traverser walked into does
+    not. Only the second is the shape under test here.
+    """
     return [n for n, p in walk(doc)
             if n.get("kind") == "TemplateArgument"
             and n.get("argKind") == arg_kind
-            and (p or {}).get("kind") == parent_kind]
+            and (p or {}).get("kind") == parent_kind
+            and "qualType" not in (p or {})]
 
 
 def test_no_node_carries_the_same_key_twice(dump):

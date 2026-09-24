@@ -68,18 +68,23 @@ public:
 template <typename ValueType, typename OffsetT = ptrdiff_t>
 class CountingInputIterator {
 public:
-    __host__ __device__ CountingInputIterator(ValueType);
-    __host__ __device__ ValueType operator[](OffsetT) const;
-    __host__ __device__ ValueType operator*() const;
-    __host__ __device__ CountingInputIterator& operator++();
-    __host__ __device__ CountingInputIterator operator+(OffsetT) const;
+    /* Defined, with the counter as a member: the value it yields is what
+     * ends up in an index, and a consumer that models these as calls gets
+     * it only from a body. */
+    ValueType val;
+    __host__ __device__ CountingInputIterator(ValueType v) : val(v) {}
+    __host__ __device__ ValueType operator[](OffsetT o) const { return val + o; }
+    __host__ __device__ ValueType operator*() const { return val; }
+    __host__ __device__ CountingInputIterator& operator++() { ++val; return *this; }
+    __host__ __device__ CountingInputIterator operator+(OffsetT o) const { return CountingInputIterator(val + o); }
 };
 
 template <typename InputIteratorT, typename OffsetT = ptrdiff_t>
 class ConstantInputIterator {
 public:
     typedef typename InputIteratorT::value_type ValueType;
-    __host__ __device__ ConstantInputIterator(ValueType val);
+    ValueType val;
+    __host__ __device__ ConstantInputIterator(ValueType v) : val(v) {}
 };
 
 namespace internal {

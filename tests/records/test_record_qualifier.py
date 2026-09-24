@@ -113,9 +113,9 @@ def local_var_type(doc, name: str) -> str:
     for n in walk(doc):
         if n.get("kind") == "VarDecl" and n.get("name") == name:
             ty = n.get("type")
-            if isinstance(ty, str):
-                return ty
-    raise AssertionError(f"no VarDecl {name!r} with a plain type")
+            if isinstance(ty, dict) and ty.get("kind") == "RecordType":
+                return ty["qualType"]
+    raise AssertionError(f"no VarDecl {name!r} of record type")
 
 
 def lexical_qualifier(doc, target_id: str) -> list[str] | None:
@@ -293,8 +293,8 @@ def parameter_types(doc, fn: str) -> set[str]:
             if p.get("kind") != "ParmVarDecl":
                 continue
             ty = p.get("type")
-            if isinstance(ty, str) and ty.endswith(" *"):
-                out.add(ty[:-2])
+            if isinstance(ty, dict) and ty.get("kind") == "PointerType":
+                out.add(ty["pointee"]["qualType"])
     return out
 
 

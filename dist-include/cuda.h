@@ -989,6 +989,12 @@ typedef struct __half_t {
      * passes clang's "initialization not supported for __shared__"
      * check (f16sp-cuda/main.cu, reverse2D-cuda/main.cu, etc.). */
     __host__ __device__ __half_t() = default;
+    /* The converting constructors stay declared only, on purpose. __raw is
+     * the IEEE half bit pattern, which a body here cannot compute, and
+     * storing the value truncated would hand a consumer that models
+     * constructors as calls a wrong value (0.5 becomes 0) where it now gets
+     * an unknown. Widening __raw to hold the value would break sizeof == 2,
+     * and with it the element size of every __half array. */
     __host__ __device__ __half_t(float);
     __host__ __device__ __half_t(int);
     __host__ __device__ __half_t(unsigned int);
@@ -1035,7 +1041,7 @@ typedef struct __half2
     __half x, y;
     /* Default ctor is trivial — see __half_t above. */
     __host__ __device__ __half2() = default;
-    __host__ __device__ __half2(__half, __half);
+    __host__ __device__ __half2(__half a, __half b) : x(a), y(b) {}
 } __half2;
 __host__ __device__ __half2 operator-(__half2, __half2);
 __host__ __device__ __half2 operator+(__half2, __half2);

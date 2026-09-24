@@ -504,63 +504,252 @@ void JSONNodeDumper::writeQualifier(const Decl *D, ScopeSpelling Spelling) {
   });
 }
 
-// The class template specialisation a type names, with every layer of sugar
-// resolved: a typedef and an alias template each stand for what they expand
-// to, which is the resolution desugaredQualType already reports, so
-// PackedTensorAccessor64<float, 1, Res> and
-// GenericPackedTensorAccessor<float, 1, Res, long> arrive as one
-// specialisation and yield one list.
-//
-// Null unless the type *is* that specialisation, up to cv-qualifiers. A
-// pointer to one, or an array of one, names none: arguments written beside
-// `Acc<float, 1, Res> *` would describe something other than the type spelled
-// there, with nothing in the object to say which. Null too for a dependent
-// `Acc<T, 1, P>` inside a template pattern, where no specialisation exists yet
-// and there is no resolved list to report.
-static const ClassTemplateSpecializationDecl *
-specializationNamedBy(QualType QT) {
-  if (QT.isNull())
-    return nullptr;
-  return dyn_cast_or_null<ClassTemplateSpecializationDecl>(
-      QT->getAsCXXRecordDecl());
+// Whether a structured object would say anything about this type beyond its
+// spelling -- i.e. whether the folding loop below has somewhere to stop that
+// carries fields. A type class not named here is either folded through (it is
+// sugar over something that is named) or reported as kind + qualType alone.
+static bool isModelledType(const Type *T) {
+  switch (T->getTypeClass()) {
+  case Type::Builtin:
+  case Type::Pointer:
+  case Type::LValueReference:
+  case Type::RValueReference:
+  case Type::ConstantArray:
+  case Type::IncompleteArray:
+  case Type::DependentSizedArray:
+  case Type::VariableArray:
+  case Type::Record:
+  case Type::Enum:
+  case Type::Typedef:
+  case Type::TemplateTypeParm:
+  case Type::InjectedClassName:
+  case Type::DependentName:
+    return true;
+  // Only while it is dependent. A resolved specialisation is sugar over the
+  // record it names, and the record is what the consumer is after: keeping
+  // both would repeat the template arguments in the same object tree.
+  case Type::TemplateSpecialization:
+    return T->isDependentType();
+  default:
+    return false;
+  }
 }
 
-JSONNodeDumper::TypeParts JSONNodeDumper::splitType(QualType QT,
-                                                    bool Desugar) {
-  TypeParts P;
-  SplitQualType SQT = QT.split();
-  P.Spelling = QualType::getAsString(SQT, PrintPolicy);
-
-  if (Desugar && !QT.isNull()) {
-    SplitQualType DSQT = QT.getSplitDesugaredType();
-    if (DSQT != SQT)
-      P.Desugared = QualType::getAsString(DSQT, PrintPolicy);
-    P.Spec = specializationNamedBy(QT);
-  }
-  return P;
+// The qualifiers as a list on the object they apply to, rather than as words
+// in front of a spelling: splitting `const unsigned int` back into a
+// qualifier and a type is exactly the parsing a structured type exists to
+// remove.
+void JSONNodeDumper::writeTypeQualifiers(QualType QT) {
+  Qualifiers Q = QT.getQualifiers();
+  if (Q.empty())
+    return;
+  // Collected first because the count is part of the encoding: CBOR writes a
+  // definite-length array header from it, so a wrong count is not a cosmetic
+  // slip -- the reader stops in the wrong place and every container after it
+  // is misaligned.
+  llvm::SmallVector<llvm::StringRef, 4> Names;
+  if (Q.hasConst())
+    Names.push_back("const");
+  if (Q.hasVolatile())
+    Names.push_back("volatile");
+  if (Q.hasRestrict())
+    Names.push_back("restrict");
+  if (Q.hasAddressSpace())
+    Names.push_back(Qualifiers::getAddrSpaceAsString(Q.getAddressSpace()));
+  OB.attributeArrayN("qualifiers", Names.size(), [&] {
+    for (llvm::StringRef N : Names)
+      OB.value(N);
+  });
 }
 
-void JSONNodeDumper::writeTypeParts(const TypeParts &P) {
-  OB.attribute("qualType", P.Spelling);
-  if (!P.Desugared.empty())
-    OB.attribute("desugaredQualType", P.Desugared);
-  if (P.Spec) {
-    // The specialisation's own key, in the fields its declaration node uses
-    // for it: the two are compared as they stand, neither side printed.
-    OB.attribute("name", P.Spec->getName());
-    writeQualifier(P.Spec, ScopeSpelling::Type);
-    writeTemplateArgs(P.Spec->getTemplateArgs().asArray());
+void JSONNodeDumper::writeStructuredType(llvm::StringRef Key, QualType QT) {
+  // An unqualified builtin is the one type that stays a string, and it is
+  // then a name to look up in a fixed table, not a spelling to take apart.
+  if (!QT.isNull() && QT.getQualifiers().empty() &&
+      isa<BuiltinType>(QT.getTypePtr())) {
+    OB.attribute(Key, QualType::getAsString(QT.split(), PrintPolicy));
+    return;
   }
+  OB.attributeObject(Key, [&] { writeStructuredTypeBody(QT); });
+}
+
+void JSONNodeDumper::writeStructuredTypeValue(QualType QT) {
+  if (!QT.isNull() && QT.getQualifiers().empty() &&
+      isa<BuiltinType>(QT.getTypePtr())) {
+    OB.value(QualType::getAsString(QT.split(), PrintPolicy));
+    return;
+  }
+  OB.object([&] { writeStructuredTypeBody(QT); });
+}
+
+void JSONNodeDumper::writeStructuredTypeBody(QualType QT) {
+  // The spelling as written, kept for display on whatever the type turns out
+  // to mean: the fold below moves the structure, never this.
+  std::string Spelling = QualType::getAsString(QT.split(), PrintPolicy);
+
+  if (QT.isNull()) {
+    OB.attribute("kind", "NullType");
+    OB.attribute("qualType", Spelling);
+    return;
+  }
+
+  // Fold sugar until something with fields, or until there is no sugar left.
+  QualType R = QT;
+  while (!isModelledType(R.getTypePtr()) && !R.isCanonical()) {
+    QualType Next = R.getSingleStepDesugaredType(*Context);
+    if (Next == R)
+      break;
+    R = Next;
+  }
+  const Type *T = R.getTypePtr();
+
+  OB.attribute("kind", (llvm::Twine(T->getTypeClassName()) + "Type").str());
+  OB.attribute("qualType", Spelling);
+  writeTypeQualifiers(R);
+  attributeOnlyIfTrue("isDependent", T->isDependentType());
+
+  if (const auto *BT = dyn_cast<BuiltinType>(T)) {
+    OB.attribute("name", BT->getName(PrintPolicy));
+    return;
+  }
+  if (const auto *PT = dyn_cast<PointerType>(T)) {
+    writeStructuredType("pointee", PT->getPointeeType());
+    return;
+  }
+  if (const auto *RT = dyn_cast<ReferenceType>(T)) {
+    writeStructuredType("pointee", RT->getPointeeType());
+    return;
+  }
+  if (const auto *AT = dyn_cast<ArrayType>(T)) {
+    writeStructuredType("elementType", AT->getElementType());
+    if (const auto *CAT = dyn_cast<ConstantArrayType>(AT)) {
+      // Signed, as VisitConstantArrayType has always written it; see the
+      // FIXME there.
+      OB.attribute("size", CAT->getSize().getSExtValue());
+      return;
+    }
+    const Expr *Size = nullptr;
+    if (const auto *DSAT = dyn_cast<DependentSizedArrayType>(AT))
+      Size = DSAT->getSizeExpr();
+    else if (const auto *VAT = dyn_cast<VariableArrayType>(AT))
+      Size = VAT->getSizeExpr();
+    if (!Size)
+      return;
+    // The extent of a dependent array is a template parameter far more often
+    // than it is anything else, and that case is the one a consumer can act
+    // on, so it is reported structurally. Everything else is text, under a
+    // name that says text, because the alternative is emitting an expression
+    // subtree from inside a type.
+    const Expr *E = Size->IgnoreParenImpCasts();
+    if (const auto *DRE = dyn_cast<DeclRefExpr>(E)) {
+      if (const auto *NTTP =
+              dyn_cast<NonTypeTemplateParmDecl>(DRE->getDecl())) {
+        OB.attributeObject("sizeExpr", [&] {
+          OB.attribute("kind", "NonTypeTemplateParmDecl");
+          dumpId(NTTP);
+          OB.attribute("name", NTTP->getNameAsString());
+          OB.attribute("depth", NTTP->getDepth());
+          OB.attribute("index", NTTP->getIndex());
+        });
+        return;
+      }
+    }
+    std::string S;
+    llvm::raw_string_ostream OS(S);
+    Size->printPretty(OS, nullptr, PrintPolicy);
+    OB.attribute("sizeSpelling", OS.str());
+    return;
+  }
+  if (const auto *TT = dyn_cast<TagType>(T)) {
+    // The declaration's own key, flat: the same fields its node carries, so
+    // the two are compared as they stand with neither side printed.
+    const TagDecl *TD = TT->getDecl();
+    std::string Name = anonRecordName(TD, PrintPolicy);
+    if (Name.empty())
+      Name = TD->getNameAsString();
+    if (!Name.empty())
+      OB.attribute("name", Name);
+    writeQualifier(TD, ScopeSpelling::Type);
+    if (const auto *Spec = dyn_cast<ClassTemplateSpecializationDecl>(TD))
+      writeTemplateArgs(Spec->getTemplateArgs().asArray());
+    if (Opts.PrintId) {
+      dumpId(TD);
+      // A type names whichever declaration built it, which for a record
+      // declared before it is defined is the forward declaration -- a node
+      // with no members on it. The definition is where a consumer joining by
+      // id has to land.
+      if (const TagDecl *Def = TD->getDefinition(); Def && Def != TD)
+        OB.attribute("definitionId", createPointerRepresentation(Def));
+    }
+    return;
+  }
+  if (const auto *TDT = dyn_cast<TypedefType>(T)) {
+    OB.attribute("name", TDT->getDecl()->getNameAsString());
+    if (Opts.PrintId)
+      dumpId(TDT->getDecl());
+    writeStructuredType("desugared", TDT->desugar());
+    return;
+  }
+  if (const auto *TTPT = dyn_cast<TemplateTypeParmType>(T)) {
+    if (const IdentifierInfo *II = TTPT->getIdentifier())
+      OB.attribute("name", II->getName());
+    OB.attribute("depth", TTPT->getDepth());
+    OB.attribute("index", TTPT->getIndex());
+    attributeOnlyIfTrue("isPack", TTPT->isParameterPack());
+    return;
+  }
+  if (const auto *TST = dyn_cast<TemplateSpecializationType>(T)) {
+    std::string S;
+    llvm::raw_string_ostream OS(S);
+    TST->getTemplateName().print(OS, PrintPolicy);
+    OB.attribute("templateName", OS.str());
+    if (Opts.PrintId)
+      if (const TemplateDecl *Tmpl = TST->getTemplateName().getAsTemplateDecl())
+        dumpId(Tmpl);
+    writeTemplateArgs(TST->template_arguments());
+    return;
+  }
+#if LLVM_VERSION_MAJOR < 22
+  // From LLVM 22 an injected class name IS a TagType, so the branch above has
+  // already reported it as the record it names, which is what a consumer
+  // wants either way.
+  if (const auto *ICNT = dyn_cast<InjectedClassNameType>(T)) {
+    writeStructuredType("desugared", ICNT->getInjectedSpecializationType());
+    return;
+  }
+#endif
+  if (const auto *DNT = dyn_cast<DependentNameType>(T)) {
+#if LLVM_VERSION_MAJOR >= 22
+    // A nested-name-specifier is a value from LLVM 22 and a pointer before.
+    if (NestedNameSpecifier NNS = DNT->getQualifier()) {
+      std::string S;
+      llvm::raw_string_ostream OS(S);
+      NNS.print(OS, PrintPolicy, /*ResolveTemplateArgs*/ true);
+      OB.attribute("qualifier", OS.str());
+    }
+#else
+    if (const NestedNameSpecifier *NNS = DNT->getQualifier()) {
+      std::string S;
+      llvm::raw_string_ostream OS(S);
+      NNS->print(OS, PrintPolicy, /*ResolveTemplateArgs*/ true);
+      OB.attribute("qualifier", OS.str());
+    }
+#endif
+    if (const IdentifierInfo *II = DNT->getIdentifier())
+      OB.attribute("name", II->getName());
+    return;
+  }
+  // Unmodelled: kind and spelling, and a consumer that does not recognise the
+  // kind knows not to look inside rather than having to guess from the text.
 }
 
 void JSONNodeDumper::writeQualType(llvm::StringRef Key, QualType QT,
                                    bool Desugar) {
-  TypeParts P = splitType(QT, Desugar);
-  if (!P.needsObject()) {
-    OB.attribute(Key, P.Spelling);
+  if (Desugar) {
+    writeStructuredType(Key, QT);
     return;
   }
-  OB.attributeObject(Key, [&] { writeTypeParts(P); });
+  OB.attribute(Key, QualType::getAsString(QT.split(), PrintPolicy));
 }
 
 void JSONNodeDumper::writeBareDeclRefAsAttribute(llvm::StringRef Key,
@@ -569,12 +758,11 @@ void JSONNodeDumper::writeBareDeclRefAsAttribute(llvm::StringRef Key,
 }
 
 void JSONNodeDumper::writeQualTypeValue(QualType QT, bool Desugar) {
-  TypeParts P = splitType(QT, Desugar);
-  if (!P.needsObject()) {
-    OB.value(P.Spelling);
+  if (Desugar) {
+    writeStructuredTypeValue(QT);
     return;
   }
-  OB.object([&] { writeTypeParts(P); });
+  OB.value(QualType::getAsString(QT.split(), PrintPolicy));
 }
 
 void JSONNodeDumper::writeBareDeclRefValue(const Decl *D) {

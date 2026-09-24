@@ -2,13 +2,19 @@
 
 namespace thrust {
   template <class T> struct complex {
-    __host__ __device__ complex();
-    __host__ __device__ complex(const T& re);
-    __host__ __device__ complex(const T& re, const T& im);
-    __host__ __device__ T real() const;
-    __host__ __device__ T imag() const;
-    __host__ __device__ void real(T);
-    __host__ __device__ void imag(T);
+    /* Real thrust::complex stores the two parts; the shim does too, so
+     * that the constructors below have somewhere to put their arguments.
+     * A constructor modelled as a call to a bodiless function leaves the
+     * members unknown, and an unknown that feeds an index costs the
+     * analysis the index. */
+    T x, y;
+    __host__ __device__ complex() : x(), y() {}
+    __host__ __device__ complex(const T& re) : x(re), y() {}
+    __host__ __device__ complex(const T& re, const T& im) : x(re), y(im) {}
+    __host__ __device__ T real() const { return x; }
+    __host__ __device__ T imag() const { return y; }
+    __host__ __device__ void real(T v) { x = v; }
+    __host__ __device__ void imag(T v) { y = v; }
     __host__ __device__ complex& operator+=(const complex&);
     __host__ __device__ complex& operator-=(const complex&);
     __host__ __device__ complex& operator*=(const complex&);

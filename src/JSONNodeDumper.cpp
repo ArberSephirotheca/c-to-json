@@ -365,6 +365,15 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
     writeCanonicalFunctionType(FD);
     writeQualifier(FD, ScopeSpelling::Name);
   }
+  // A reference to `S::value` and one to a local `value` otherwise carry the
+  // same kind and name, and a consumer reads the first as the second. The
+  // qualifier tells a member or a namespace variable apart from anything
+  // else, and the flag tells a local apart from a file-scope variable, whose
+  // qualifier is empty too.
+  if (const auto *VD = dyn_cast<VarDecl>(D)) {
+    writeQualifier(VD, ScopeSpelling::Name);
+    attributeOnlyIfTrue("isLocalVarDeclOrParm", VD->isLocalVarDeclOrParm());
+  }
 }
 
 void JSONNodeDumper::writeCanonicalFunctionType(const FunctionDecl *FD) {

@@ -3219,9 +3219,37 @@ void JSONDumper::emitSyntheticAndChainBody(
   NodeDumper.AddChild([this, Last] { emitConjunctChild(Last); });
 }
 
+void JSONDumper::emitSwitchConjunctBody(const Expr *Cond,
+                                        llvm::ArrayRef<int64_t> Values,
+                                        bool Exclude) {
+  auto &OB = NodeDumper.OB;
+  OB.attribute("kind", "BinaryOperator");
+  OB.attribute("type", "bool");
+  if (Values.size() == 1) {
+    OB.attribute("opcode", Exclude ? "!=" : "==");
+    NodeDumper.AddChild([this, Cond] { emitStmtAsIsInline(Cond); });
+    int64_t V = Values.front();
+    NodeDumper.AddChild([this, V] { emitSyntheticIntegerLiteralBody(V); });
+    return;
+  }
+  OB.attribute("opcode", Exclude ? "&&" : "||");
+  std::vector<int64_t> Init(Values.begin(), Values.end() - 1);
+  int64_t Last = Values.back();
+  NodeDumper.AddChild([this, Cond, Init = std::move(Init), Exclude] {
+    emitSwitchConjunctBody(Cond, Init, Exclude);
+  });
+  NodeDumper.AddChild([this, Cond, Last, Exclude] {
+    emitSwitchConjunctBody(Cond, llvm::ArrayRef<int64_t>(Last), Exclude);
+  });
+}
+
 void JSONDumper::emitConjunctChild(
     const cuda_launch::LaunchRecord::PathConjunct &PC) {
   using Kind = cuda_launch::LaunchRecord::PathConjunct::Kind;
+  if (PC.K == Kind::Switch) {
+    emitSwitchConjunctBody(PC.Cond, PC.Values, PC.Exclude);
+    return;
+  }
   if (PC.K == Kind::Ge || PC.K == Kind::Le) {
     emitSyntheticCompareBody(PC.Var, PC.Bound, PC.K == Kind::Ge);
     return;

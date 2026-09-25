@@ -700,6 +700,11 @@ private:
   // Emit one PathConjunct as an AddChild — the conjunct's body is the
   // raw cond AST (or a synthetic ! around it when Negated).
   void emitConjunctChild(const cuda_launch::LaunchRecord::PathConjunct &PC);
+  // A switch conjunct, as source a consumer already reads: `Cond == v` for a
+  // single value, else an `||` chain of them (or `Cond != v` joined by `&&`
+  // under Exclude), left-associative like the && chain above.
+  void emitSwitchConjunctBody(const clang::Expr *Cond,
+                              llvm::ArrayRef<int64_t> Values, bool Exclude);
 
   // Pure-helper inlining at launch slots. If a CallExpr at a slot
   // resolves to a single-return helper whose body is a pure expression

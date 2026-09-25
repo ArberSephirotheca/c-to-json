@@ -377,3 +377,71 @@ def test_lambda_reaches_the_launch_record_by_both_routes():
     # Written at the call site: the lambda arrives through `args`.
     assert const_bindings_by_name(inline) == {}
     assert len(find_kind(inline["args"], "LambdaExpr")) == 1
+
+
+def _show(e) -> str:
+    """A path condition as source, with casts and parens looked through."""
+    k = e.get("kind")
+    if k == "BinaryOperator":
+        a, b = e["inner"]
+        return f"({_show(a)} {e['opcode']} {_show(b)})"
+    if k == "UnaryOperator":
+        return f"{e['opcode']}{_show(e['inner'][0])}"
+    if k == "IntegerLiteral":
+        return e["value"]
+    if k == "DeclRefExpr":
+        return e["referencedDecl"]["name"]
+    if k in ("ImplicitCastExpr", "ParenExpr"):
+        return _show(e["inner"][0])
+    return k
+
+
+def _switch_conditions() -> dict[tuple[str, int], str | None]:
+    doc = run_c_to_json("switch_path_condition.cu")
+    out = {}
+    for lp in find_launch_params(doc):
+        key = (lp["host_function"]["name"],
+               lp["template_args"][0]["value"])
+        pc = lp.get("path_condition")
+        out[key] = _show(pc) if pc else None
+    return out
+
+
+def test_a_launch_in_a_switch_carries_its_case():
+    """A launch under a case label is reached only when the switch value is
+    that label's: the other cases' launch geometries cannot occur there."""
+    pcs = _switch_conditions()
+    assert pcs[("basic", 1)] == "(l == 1)"
+    assert pcs[("basic", 2)] == "(l == 2)"
+
+
+def test_falling_through_joins_the_earlier_labels():
+    pcs = _switch_conditions()
+    assert pcs[("fall", 0)] == "(l == 0)"
+    assert pcs[("fall", 1)] == "((l == 0) || (l == 1))"
+    assert pcs[("fall", 3)] == \
+        "((((l == 0) || (l == 1)) || (l == 2)) || (l == 3))"
+
+
+def test_default_excludes_the_cases_that_cannot_reach_it():
+    pcs = _switch_conditions()
+    # After a break: every case is closed off.
+    assert pcs[("fall", 9)] == \
+        "((((l != 0) && (l != 1)) && (l != 2)) && (l != 3))"
+    # default written before case 5, which is after it and cannot reach it.
+    assert pcs[("dflt", 8)] == "(((l != 1) && (l != 5)) && (l != 6))"
+    # case 5 is reached from default too, by falling through.
+    assert pcs[("dflt", 5)] == "((l != 1) && (l != 6))"
+
+
+def test_a_switch_conjoins_with_enclosing_ifs():
+    pcs = _switch_conditions()
+    assert pcs[("nested", 4)] == "(((m < 9) && (l == 4)) && (m > 0))"
+
+
+def test_a_label_inside_a_loop_gives_up():
+    """Duff's device: a label nested in a loop is reachable by the back edge,
+    which the order of the labels does not show. No condition is sound."""
+    pcs = _switch_conditions()
+    assert pcs[("duff", 0)] is None
+    assert pcs[("duff", 1)] is None

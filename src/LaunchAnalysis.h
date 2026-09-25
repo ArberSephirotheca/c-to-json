@@ -94,7 +94,8 @@ struct LaunchRecord {
 
   // Path condition — sound conjunction of guards that must hold when
   // the launch executes. Each conjunct is one Expr from an enclosing
-  // if / while / for; do/while / switch are not contributed. The
+  // if / while / for, or the case labels of an enclosing switch;
+  // do/while is not contributed. The
   // emitter conjoins via synthetic && and wraps Negated entries in
   // a synthetic !. Only conjuncts that survive a conservative
   // freshness check land here — entries with potentially-mutated /
@@ -110,13 +111,21 @@ struct LaunchRecord {
   //     BinaryOperator (`Var >= Bound` or `Var <= Bound`); Bound is
   //     the original for-init expression (e.g. the `0` in
   //     `for (int v = 0; ...; ++v)`).
+  //   * Switch: Cond is the switch condition and Values the case-label
+  //     values. Without Exclude the conjunct is `Cond == v` for some v
+  //     (the labels control can enter by and fall through to the
+  //     launch); with Exclude it is `Cond != v` for every v (the launch
+  //     is reached from `default`, so it is every value except those
+  //     whose case cannot reach it).
   struct PathConjunct {
-    enum class Kind { Plain, Ge, Le };
+    enum class Kind { Plain, Ge, Le, Switch };
     Kind K = Kind::Plain;
     const clang::Expr *Cond = nullptr;
     bool Negated = false;
     const clang::VarDecl *Var = nullptr;
     const clang::Expr *Bound = nullptr;
+    std::vector<int64_t> Values;
+    bool Exclude = false;
   };
   std::vector<PathConjunct> PathCondition;
 

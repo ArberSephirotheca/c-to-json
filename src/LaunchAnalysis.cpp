@@ -22,6 +22,7 @@
 #include "clang/Basic/SourceManager.h"
 #include "llvm/ADT/DenseSet.h"
 
+#include <algorithm>
 #include <deque>
 
 using namespace clang;
@@ -632,16 +633,142 @@ characterizeMonotoneFor(const ForStmt *FS, const VarDecl *&OutVar,
   return true;
 }
 
+static bool isSwitchLabel(const Stmt *S) {
+  return isa<CaseStmt>(S) || isa<DefaultStmt>(S);
+}
+
+// Whether leaving a switch body is unconditional once this statement runs.
+// Only the obvious ones: a statement that merely might not return, such as a
+// call to exit(), is not a barrier, and missing one only keeps a label that
+// could not in fact reach the launch -- a weaker condition, never a wrong one.
+static bool isSwitchBarrier(const Stmt *S) {
+  return isa<BreakStmt>(S) || isa<ReturnStmt>(S) || isa<ContinueStmt>(S) ||
+         isa<GotoStmt>(S) || isa<IndirectGotoStmt>(S) || isa<CXXThrowExpr>(S);
+}
+
+namespace {
+// Finds what makes the label-order reading of a switch body unsound: a goto
+// target, which lets control reach a statement from anywhere.
+struct HasLabelStmtVisitor : RecursiveASTVisitor<HasLabelStmtVisitor> {
+  bool Found = false;
+  bool VisitLabelStmt(LabelStmt *) {
+    Found = true;
+    return false;
+  }
+};
+} // namespace
+
+// The conjunct a switch contributes to a launch in its body: the case labels
+// control can enter the switch by and still reach the launch.
+//
+// The body is read as its sequence of top-level statements, each preceded by
+// the labels written in front of it. Walking that sequence up to the one that
+// holds the launch, a label opens an entry and a top-level barrier (break,
+// return, ...) closes every entry opened so far; what is left open when the
+// launch's statement is reached is the set of labels that fall through to it.
+//
+// That reading needs every label of the switch to sit at the top level, and
+// gives up when one does not: a label nested inside a statement -- Duff's
+// device puts one inside a loop -- is reachable in ways the order of the
+// sequence does not show. It gives up on a goto target, on a GNU case range,
+// and on a label whose value is not a known constant, as in a template
+// pattern. Giving up contributes nothing, which is what a switch contributed
+// before.
+static bool switchConjunct(const SwitchStmt *SS, const Stmt *TopLevel,
+                           ASTContext &Ctx,
+                           LaunchRecord::PathConjunct &Out) {
+  const Stmt *Body = SS->getBody();
+  if (!Body || !SS->getCond())
+    return false;
+
+  HasLabelStmtVisitor HL;
+  HL.TraverseStmt(const_cast<Stmt *>(Body));
+  if (HL.Found)
+    return false;
+
+  llvm::SmallVector<const Stmt *, 16> Seq;
+  if (const auto *CS = dyn_cast<CompoundStmt>(Body))
+    Seq.append(CS->body_begin(), CS->body_end());
+  else
+    Seq.push_back(Body);
+
+  unsigned TotalLabels = 0;
+  for (const SwitchCase *C = SS->getSwitchCaseList(); C;
+       C = C->getNextSwitchCase())
+    ++TotalLabels;
+
+  // Every case value, and the labels open when the launch's statement is
+  // reached.
+  std::vector<int64_t> All, Open;
+  bool DefaultOpen = false, Found = false;
+  unsigned Seen = 0;
+  for (const Stmt *S : Seq) {
+    const Stmt *Content = S;
+    while (Content && isSwitchLabel(Content)) {
+      ++Seen;
+      if (const auto *CS = dyn_cast<CaseStmt>(Content)) {
+        if (CS->caseStmtIsGNURange())
+          return false;
+        const Expr *LHS = CS->getLHS();
+        if (!LHS || LHS->isValueDependent())
+          return false;
+        // `auto`: Optional before LLVM 16, std::optional from it.
+        auto V = LHS->getIntegerConstantExpr(Ctx);
+        if (!V || V->getBitWidth() > 64)
+          return false;
+        All.push_back(V->getExtValue());
+        if (!Found)
+          Open.push_back(V->getExtValue());
+        Content = CS->getSubStmt();
+      } else {
+        if (!Found)
+          DefaultOpen = true;
+        Content = cast<DefaultStmt>(Content)->getSubStmt();
+      }
+    }
+    if (S == TopLevel) {
+      Found = true;
+      continue;
+    }
+    if (!Found && Content && isSwitchBarrier(Content)) {
+      Open.clear();
+      DefaultOpen = false;
+    }
+  }
+  if (!Found || Seen != TotalLabels)
+    return false;
+
+  Out.K = LaunchRecord::PathConjunct::Kind::Switch;
+  Out.Cond = SS->getCond();
+  if (DefaultOpen) {
+    // Every value but those whose case cannot reach the launch.
+    std::sort(Open.begin(), Open.end());
+    for (int64_t V : All)
+      if (!std::binary_search(Open.begin(), Open.end(), V))
+        Out.Values.push_back(V);
+    Out.Exclude = true;
+  } else {
+    Out.Values = std::move(Open);
+  }
+  // Nothing to say: reached from default with every case falling through, or
+  // from no label at all (a statement before the first one is dead code).
+  return !Out.Values.empty();
+}
+
 // Walk parents of Launch up to its host FunctionDecl, collecting one
-// PathConjunct per enclosing if/while/for. else-branches contribute a
-// negated conjunct. do/while and switch contribute nothing. Each
-// conjunct passes through isSoundConjunct before being kept.
+// PathConjunct per enclosing if/while/for/switch. else-branches contribute a
+// negated conjunct, a switch the case labels that reach the launch (see
+// switchConjunct). do/while contributes nothing. Each conjunct passes
+// through isSoundConjunct before being kept.
 static void collectPathCondition(
     const Stmt *Launch, const FunctionDecl *Host, ASTContext &Ctx,
     std::vector<LaunchRecord::PathConjunct> &Out) {
   if (!Launch || !Host)
     return;
   const Stmt *Prev = Launch;
+  // The statement below Prev on the way up. At a switch, Prev is its body and
+  // this is the body's top-level statement that holds the launch.
+  const Stmt *PrevPrev = nullptr;
   SourceLocation LaunchLoc = Launch->getBeginLoc();
   DynTypedNodeList Parents = Ctx.getParents(*Launch);
   while (!Parents.empty()) {
@@ -659,6 +786,20 @@ static void collectPathCondition(
       Out.push_back(PC);
     };
 
+    if (const auto *SS = P.get<SwitchStmt>()) {
+      if (SS->getBody() == Prev) {
+        const Stmt *TopLevel = isa<CompoundStmt>(Prev) ? PrevPrev : Prev;
+        LaunchRecord::PathConjunct PC;
+        if (TopLevel && switchConjunct(SS, TopLevel, Ctx, PC) &&
+            isSoundConjunct(PC.Cond, Host, SS->getBody()->getBeginLoc(),
+                            LaunchLoc, Ctx))
+          Out.push_back(std::move(PC));
+      }
+      PrevPrev = Prev;
+      Prev = SS;
+      Parents = Ctx.getParents(*SS);
+      continue;
+    }
     if (const auto *IS = P.get<IfStmt>()) {
       bool InThen = (IS->getThen() == Prev);
       bool InElse = (IS->getElse() == Prev);
@@ -668,6 +809,7 @@ static void collectPathCondition(
       else if (InElse)
         recordCond(IS->getCond(), /*Negated=*/true,
                    IS->getElse()->getBeginLoc());
+      PrevPrev = Prev;
       Prev = IS;
       Parents = Ctx.getParents(*IS);
       continue;
@@ -676,6 +818,7 @@ static void collectPathCondition(
       if (WS->getBody() == Prev)
         recordCond(WS->getCond(), /*Negated=*/false,
                    WS->getBody()->getBeginLoc());
+      PrevPrev = Prev;
       Prev = WS;
       Parents = Ctx.getParents(*WS);
       continue;
@@ -702,12 +845,14 @@ static void collectPathCondition(
           Out.push_back(PC);
         }
       }
+      PrevPrev = Prev;
       Prev = FS;
       Parents = Ctx.getParents(*FS);
       continue;
     }
     // do/while, switch, and any wrapping Stmt: skip without contributing.
     if (const auto *PS = P.get<Stmt>()) {
+      PrevPrev = Prev;
       Prev = PS;
       Parents = Ctx.getParents(*PS);
       continue;

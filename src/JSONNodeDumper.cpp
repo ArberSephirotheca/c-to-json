@@ -1969,6 +1969,12 @@ void JSONNodeDumper::VisitPredefinedExpr(const PredefinedExpr *PE) {
 
 void JSONNodeDumper::VisitUnaryOperator(const UnaryOperator *UO) {
   OB.attribute("opcode", UnaryOperator::getOpcodeStr(UO->getOpcode()));
+  // `++` and `--` print the same opcode either way round, and `a[i++]` and
+  // `a[++i]` touch different elements. Written on every increment and
+  // decrement, false included, so an absent field means an older dump rather
+  // than a prefix operator.
+  if (UO->isIncrementDecrementOp())
+    OB.attribute("isPostfix", UO->isPostfix());
 }
 
 void JSONNodeDumper::VisitBinaryOperator(const BinaryOperator *BO) {

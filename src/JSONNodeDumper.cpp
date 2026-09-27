@@ -365,6 +365,16 @@ void JSONNodeDumper::writeBareDeclRef(const Decl *D) {
     writeCanonicalFunctionType(FD);
     writeQualifier(FD, ScopeSpelling::Name);
   }
+  // A call to the compiler's operator= and one to a user-provided operator=
+  // with the same parameters otherwise look alike at the call site; only the
+  // first is a member-wise copy. Same fields and convention as the method's
+  // own node (VisitDecl, VisitFunctionDecl).
+  if (const auto *MD = dyn_cast<CXXMethodDecl>(D)) {
+    attributeOnlyIfTrue("isImplicit", MD->isImplicit());
+    if (MD->isDefaulted())
+      OB.attribute("explicitlyDefaulted",
+                   MD->isDeleted() ? "deleted" : "default");
+  }
   // A reference to `S::value` and one to a local `value` otherwise carry the
   // same kind and name, and a consumer reads the first as the second. The
   // qualifier tells a member or a namespace variable apart from anything

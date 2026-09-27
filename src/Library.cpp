@@ -151,12 +151,13 @@ std::string anchor(llvm::StringRef Path) {
   return ("/" + Path).str();
 }
 
+// `auto` below: llvm::json returns Optional before LLVM 16, std::optional from it.
 std::vector<std::string> stringList(const llvm::json::Object &O,
                                     llvm::StringRef Key) {
   std::vector<std::string> Out;
   if (const llvm::json::Array *A = O.getArray(Key))
     for (const llvm::json::Value &V : *A)
-      if (std::optional<llvm::StringRef> S = V.getAsString())
+      if (auto S = V.getAsString())
         Out.push_back(S->str());
   return Out;
 }
@@ -166,7 +167,7 @@ bool boolField(const llvm::json::Object &O, llvm::StringRef Key) {
 }
 
 std::string stringField(const llvm::json::Object &O, llvm::StringRef Key) {
-  if (std::optional<llvm::StringRef> S = O.getString(Key))
+  if (auto S = O.getString(Key))
     return S->str();
   return {};
 }
@@ -193,7 +194,7 @@ bool parseRequest(llvm::StringRef Json, Request &Req,
   if (const llvm::json::Array *Sources = Obj->getArray("sources")) {
     for (const llvm::json::Value &V : *Sources) {
       Source S;
-      if (std::optional<llvm::StringRef> Text = V.getAsString()) {
+      if (auto Text = V.getAsString()) {
         // A bare string is the text, with the path left to parse().
         S.Text = Text->str();
       } else if (const llvm::json::Object *SO = V.getAsObject()) {

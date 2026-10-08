@@ -39,6 +39,18 @@ build-mac:
   artifacts:
     paths: [build/c-to-json-bin.tar.bz2]
 
+# Built on Ubuntu 22.04 so the binary runs on glibc 2.34 and later.
+build-linux:
+  stage: build
+  image: registry.gitlab.com/umb-svl/c-to-json/llvm-15
+  script:
+    - cd "$CI_PROJECT_DIR"
+    - make -j$(nproc)
+    - make bdist
+    - objdump -T build/bin/c-to-json | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+  artifacts:
+    paths: [build/c-to-json-bin.tar.bz2]
+
 build-windows:
   stage: build
   image: registry.gitlab.com/umb-svl/c-to-json/win

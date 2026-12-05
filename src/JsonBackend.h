@@ -22,8 +22,9 @@
 #include <cmath>
 
 namespace clang {
+inline namespace c2j_dumper {
 
-namespace detail {
+namespace c2j_detail {
 // Formats a double so the resulting JSON token is always parseable as a
 // floating-point number (i.e. contains '.', 'e', or 'E'), even when the
 // value is integer-valued. llvm::json::OStream::value(double) routes
@@ -49,7 +50,7 @@ inline void writeJsonDouble(llvm::raw_ostream &OS, double V) {
   if (!HasFloatMarker)
     OS << ".0";
 }
-} // namespace detail
+} // namespace c2j_detail
 
 class JsonBackend : public OutputBackend {
   llvm::json::OStream JOS;
@@ -69,7 +70,7 @@ public:
   }
   void attribute(llvm::StringRef K, double V) override {
     JOS.attributeBegin(K);
-    JOS.rawValue([V](llvm::raw_ostream &OS) { detail::writeJsonDouble(OS, V); });
+    JOS.rawValue([V](llvm::raw_ostream &OS) { c2j_detail::writeJsonDouble(OS, V); });
     JOS.attributeEnd();
   }
   void attribute(llvm::StringRef K, bool V) override { JOS.attribute(K, V); }
@@ -88,7 +89,7 @@ public:
   void value(int64_t V) override { JOS.value(V); }
   void value(uint64_t V) override { JOS.value(static_cast<int64_t>(V)); }
   void value(double V) override {
-    JOS.rawValue([V](llvm::raw_ostream &OS) { detail::writeJsonDouble(OS, V); });
+    JOS.rawValue([V](llvm::raw_ostream &OS) { c2j_detail::writeJsonDouble(OS, V); });
   }
   void value(bool V) override { JOS.value(V); }
   void valueNull() override { JOS.value(llvm::json::Value(nullptr)); }
@@ -96,6 +97,7 @@ public:
   void flush() override { /* json::OStream writes through its raw_ostream */ }
 };
 
+} // inline namespace c2j_dumper
 } // namespace clang
 
 #endif // C_TO_JSON_JSON_BACKEND_H

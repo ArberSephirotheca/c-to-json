@@ -30,6 +30,7 @@
 #include "OutputBackend.h"
 
 namespace clang {
+inline namespace c2j_dumper {
 
 struct SerializationOptions {
   SerializationOptions ()
@@ -730,6 +731,7 @@ private:
   void emitStmtAsIsInline(const Stmt *S);
 };
 
+} // inline namespace c2j_dumper
 } // namespace clang
 
 #endif // LLVM_CLANG_AST_JSONNODEDUMPER_H

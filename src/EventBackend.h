@@ -74,6 +74,7 @@
 #include <vector>
 
 namespace clang {
+inline namespace c2j_dumper {
 
 class EventBackend : public OutputBackend {
 public:
@@ -176,6 +177,7 @@ private:
   void addString(llvm::StringRef V);
 };
 
+} // inline namespace c2j_dumper
 } // namespace clang
 
 #endif // C_TO_JSON_EVENT_BACKEND_H

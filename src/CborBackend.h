@@ -19,6 +19,7 @@
 #include <cstdint>
 
 namespace clang {
+inline namespace c2j_dumper {
 
 class CborBackend : public OutputBackend {
   llvm::raw_ostream &Out;
@@ -70,6 +71,7 @@ public:
   void flush() override;
 };
 
+} // inline namespace c2j_dumper
 } // namespace clang
 
 #endif // C_TO_JSON_CBOR_BACKEND_H

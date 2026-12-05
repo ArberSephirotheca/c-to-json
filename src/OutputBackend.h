@@ -18,6 +18,7 @@
 #include <string>
 
 namespace clang {
+inline namespace c2j_dumper {
 
 class OutputBackend {
 public:
@@ -246,6 +247,7 @@ public:
   }
 };
 
+} // inline namespace c2j_dumper
 } // namespace clang
 
 #endif // C_TO_JSON_OUTPUT_BACKEND_H

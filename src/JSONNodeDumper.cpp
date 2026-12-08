@@ -1772,6 +1772,9 @@ void JSONNodeDumper::VisitPredefinedExpr(const PredefinedExpr *PE) {
 
 void JSONNodeDumper::VisitUnaryOperator(const UnaryOperator *UO) {
   OB.attribute("opcode", UnaryOperator::getOpcodeStr(UO->getOpcode()));
+  // `i++` and `++i` share the opcode; only the postfix form yields the old
+  // value, so a consumer needs to tell them apart.
+  attributeOnlyIfTrue("isPostfix", UO->isPostfix());
 }
 
 void JSONNodeDumper::VisitBinaryOperator(const BinaryOperator *BO) {

@@ -1270,6 +1270,12 @@ void JSONNodeDumper::VisitVarDecl(const VarDecl *VD) {
   if (StorageClass SC = VD->getStorageClass())
     OB.attribute("storageClass", VarDecl::getStorageClassSpecifierString(SC));
 
+  // Whether the variable has automatic storage, as Clang decides: a local
+  // that is neither static nor extern, or a parameter. Written as true or
+  // false on every variable, so a missing key means an older dump, never
+  // automatic storage; Faial's asynchronous frontend relies on that.
+  OB.attribute("hasLocalStorage", VD->hasLocalStorage());
+
   switch (VD->getTLSKind()) {
   case VarDecl::TLS_Dynamic: OB.attribute("tls", "dynamic"); break;
   case VarDecl::TLS_Static: OB.attribute("tls", "static"); break;

@@ -132,3 +132,17 @@ def test_extern_says_extern(doc):
     """The field is the storage class, not a static flag wearing its name."""
     assert sole(decls(doc, "VarDecl", "elsewhere"), "elsewhere")["storageClass"] \
         == "extern"
+
+
+def test_every_variable_says_whether_its_storage_is_automatic(doc):
+    """``hasLocalStorage`` is Clang's ``VarDecl::hasLocalStorage()``.
+
+    Unlike ``storageClass`` it is written when false too, so its absence means
+    an older dump, never automatic storage -- the reading Faial's asynchronous
+    frontend depends on.
+    """
+    assert sole(decls(doc, "VarDecl", "local"), "local")["hasLocalStorage"] is True
+    assert sole(decls(doc, "VarDecl", "cache"), "cache")["hasLocalStorage"] is False
+    assert sole(decls(doc, "VarDecl", "elsewhere"), "elsewhere")["hasLocalStorage"] is False
+    parameters = decls(doc, "ParmVarDecl", "x")
+    assert parameters and all(n["hasLocalStorage"] is True for n in parameters)
